@@ -30,8 +30,8 @@ import com.freetia.tv.ui.components.SettingsScaffold
 import com.freetia.tv.ui.nav.Navigator
 import com.freetia.tv.ui.theme.LocalBrand
 
-internal const val PRIVACY_URL = "https://freetia-tv.github.io/freetia-tv/privacy.html"
-internal const val CONTENT_NOTICE_URL = "https://freetia-tv.github.io/freetia-tv/content-notice.html"
+internal const val PRIVACY_URL = "https://kishandonepudi.github.io/FreetiaTV/privacy.html"
+internal const val CONTENT_NOTICE_URL = "https://kishandonepudi.github.io/FreetiaTV/content-notice.html"
 
 internal val OPEN_SOURCE_LICENCES = listOf(
     "Jetpack Compose and AndroidX" to "Apache-2.0",

@@ -8,7 +8,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 
 - [ ] Google Play developer account: one-time US$25 fee, identity verification, and (for a new personal account) the closed-testing requirement. At the time of writing, new personal accounts must run a closed test with at least 12 testers for 14 continuous days before production access. Check the current rule in the console.
 - [ ] Trademark search for "Freetia" and the mark (BRAND_KIT §2.3), recorded in `standards/TRADEMARK_LOG.md`.
-- [ ] Fill in the placeholders in `docs/*.html` (`CONTACT_EMAIL`, `freetia-tv/freetia-tv`), enable GitHub Pages, and check that `https://freetia-tv.github.io/freetia-tv/privacy.html` and `content-notice.html` load.
+- [ ] Fill in the placeholders in `docs/*.html` (`CONTACT_EMAIL`, `kishandonepudi/FreetiaTV`), enable GitHub Pages, and check that `https://kishandonepudi.github.io/FreetiaTV/privacy.html` and `content-notice.html` load.
 - [ ] Owner placeholders still to replace: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt` (the About screen opens these, so they must match the live Pages URLs); the `<OWNER: test URL>` reviewer playlist; the upload keystore; the trademark search.
 - [ ] Create the upload keystore (RELEASING.md §1). Keep it offline and never commit it.
 - [ ] Run `/release-gate` (standards/RELEASE_GATE.md). The `apk-gate` hook blocks release builds until a passing checkpoint exists.
@@ -30,7 +30,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 ## 3. App content (Policy → App content)
 
 ### Privacy policy
-`https://freetia-tv.github.io/freetia-tv/privacy.html`.
+`https://kishandonepudi.github.io/FreetiaTV/privacy.html`.
 
 ### Ads
 **No, my app does not contain ads.**
@@ -110,7 +110,7 @@ Play's Intellectual Property policy bans apps that "encourage or induce infringe
 - Listing text says "does not include any channels" and has the content notice paragraph (already in the full description).
 - No channel names, broadcaster logos, sports leagues or movie art in the title, description, icon, feature graphic or screenshots. Screenshots use a public-domain or self-owned test playlist.
 - Never link from the listing or the app to playlist sites, "free TV" lists or the `foss` build. Keep the GitHub Pages home page (which links the foss APK) off the Play listing's website field if you want to be extra safe; linking only `content-notice.html` / `privacy.html` is safer.
-- Content notice page: `https://freetia-tv.github.io/freetia-tv/content-notice.html` explains that the app is a player, users are responsible for their sources, and where takedown requests go. It's worth showing from the app's About screen too.
+- Content notice page: `https://kishandonepudi.github.io/FreetiaTV/content-notice.html` explains that the app is a player, users are responsible for their sources, and where takedown requests go. It's worth showing from the app's About screen too.
 - If you receive a DMCA complaint, answer it through the console with this positioning. Player apps (for example Perfect Player) have been pulled on complaints, so keep these records.
 
 ## 5. Android TV form factor

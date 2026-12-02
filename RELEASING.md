@@ -42,9 +42,9 @@ Delete `keystore.b64` afterwards.
 
 ### 3. Enable GitHub Pages
 
-Go to **Settings → Pages → Source: GitHub Actions**. The `Pages` workflow publishes `docs/` on every push to `main` that changes it. Your privacy policy URL is then `https://freetia-tv.github.io/freetia-tv/privacy.html`.
+Go to **Settings → Pages → Source: GitHub Actions**. The `Pages` workflow publishes `docs/` on every push to `main` that changes it. Your privacy policy URL is then `https://kishandonepudi.github.io/FreetiaTV/privacy.html`.
 
-Replace the placeholders `freetia-tv/freetia-tv` and `CONTACT_EMAIL` in `docs/*.html` first.
+Replace the placeholders `kishandonepudi/FreetiaTV` and `CONTACT_EMAIL` in `docs/*.html` first.
 
 ## Cutting a release
 

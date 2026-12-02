@@ -92,7 +92,7 @@ Notes:
 Amazon's content policy rejects apps that facilitate piracy or link to unlicensed content. Freetia TV `store`:
 - ships no playlist, channel list or stream URL (release-gate C4);
 - says in the description that it contains no channels and that users are responsible for their sources;
-- links to the content notice page (`https://freetia-tv.github.io/freetia-tv/content-notice.html`) from the listing website field;
+- links to the content notice page (`https://kishandonepudi.github.io/FreetiaTV/content-notice.html`) from the listing website field;
 - uses no channel or broadcaster names or logos in its listing or screenshots.
 
 If Amazon asks for proof of content rights, answer that the app is a general-purpose M3U player with no bundled sources (the same position as VLC, Kodi or other playlist players in the Appstore), and point to the content notice.
