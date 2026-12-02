@@ -56,6 +56,22 @@ class PlaybackService : MediaSessionService() {
         addSession(session)
     }
 
+    /**
+     * The service outlives a return to the app, and by the next Home the screen may have released the old player and
+     * built a new one. Without re-pointing the session, Media3 never posts the notification and the app is killed.
+     */
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val player = PlaybackHost.playerForService()
+        val session = mediaSession
+        if (player == null || session == null) {
+            showPlaceholderForeground()
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        if (session.player !== player) session.player = player
+        return super.onStartCommand(intent, flags, startId)
+    }
+
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
 
     override fun onTaskRemoved(rootIntent: Intent?) {
@@ -90,7 +106,10 @@ class PlaybackService : MediaSessionService() {
     /** Only this app and the system (lock screen, Bluetooth) may control the session. */
     private inner class SessionCallback : MediaSession.Callback {
         override fun onConnect(session: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            if (!controller.isTrusted) return MediaSession.ConnectionResult.reject()
+            // Media3's own notification controller runs in this app's uid but is not "trusted"; rejecting it means
+            // no notification, no startForeground(), and the system kills the app ~30 s after Home.
+            val ownApp = controller.uid == android.os.Process.myUid()
+            if (!ownApp && !controller.isTrusted) return MediaSession.ConnectionResult.reject()
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
                 .add(SessionCommand(ACTION_STOP, Bundle.EMPTY))
                 .build()
