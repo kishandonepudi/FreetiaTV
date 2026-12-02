@@ -9,7 +9,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 - [ ] Google Play developer account: one-time US$25 fee, identity verification, and (for a new personal account) the closed-testing requirement. At the time of writing, new personal accounts must run a closed test with at least 12 testers for 14 continuous days before production access. Check the current rule in the console.
 - [ ] Trademark search for "Freetia" and the mark (BRAND_KIT §2.3), recorded in `standards/TRADEMARK_LOG.md`.
 - [ ] Fill in the placeholders in `docs/*.html` (`CONTACT_EMAIL`, `kishandonepudi/FreetiaTV`), enable GitHub Pages, and check that `https://kishandonepudi.github.io/FreetiaTV/privacy.html` and `content-notice.html` load.
-- [ ] Owner placeholders still to replace: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt` (the About screen opens these, so they must match the live Pages URLs); the `<OWNER: test URL>` reviewer playlist; the upload keystore; the trademark search.
+- [ ] Owner placeholders still to replace: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt` (the About screen opens these, so they must match the live Pages URLs); the `https://kishandonepudi.github.io/FreetiaTV/test-playlist.m3u` reviewer playlist; the upload keystore; the trademark search.
 - [ ] Create the upload keystore (RELEASING.md §1). Keep it offline and never commit it.
 - [ ] Run `/release-gate` (standards/RELEASE_GATE.md). The `apk-gate` hook blocks release builds until a passing checkpoint exists.
 - [ ] Build: `gradlew bundleStoreRelease` (or tag a release so CI builds `FreetiaTV-vX.Y.Z-store.aab`).
@@ -39,7 +39,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 Choose **All or some functionality is restricted** and add these instructions. The app needs no login, but it needs a playlist to show anything, and reviewers must know how to get past the empty state:
 
 > Freetia TV is a player for M3U/M3U8 playlists that the user supplies. It ships with no channels and needs no account or login.
-> To test: launch the app → press OK on **Add playlist** → type this public test playlist link: `<OWNER: test URL>` → choose **Add** → pick a channel. Press OK to play, Up/Down to change channel, Back to return. The app works fully with a D-pad remote.
+> To test: launch the app → press OK on **Add playlist** → type this public test playlist link: `https://kishandonepudi.github.io/FreetiaTV/test-playlist.m3u` → choose **Add** → pick a channel. Press OK to play, Up/Down to change channel, Back to return. The app works fully with a D-pad remote.
 > Programme guide: if the test playlist includes a guide link, open the TV guide with the yellow colour button (default) to see the full grid; otherwise add the guide link under Settings → Playlists, TV guide and refresh.
 > Parental controls: open **Settings → Safety → Child Safe Mode** and turn it on. The app asks you to set a PIN (4 to 6 digits), then shows a recovery code and a security question. Channel locks are on the same page.
 

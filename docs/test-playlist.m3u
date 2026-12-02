@@ -1,0 +1,7 @@
+#EXTM3U
+#EXTINF:-1 tvg-id="test1" group-title="Test streams",Big Buck Bunny (CC BY 3.0, Blender Foundation)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="test2" group-title="Test streams",Tears of Steel (CC BY 3.0, Blender Foundation)
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8
+#EXTINF:-1 tvg-id="test3" group-title="Test streams",BipBop test stream (Apple HLS sample)
+https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_fmp4/master.m3u8

@@ -7,7 +7,7 @@ Upload only the `store` build. Never upload `foss`, because it adds a default pl
 ## 0. Before you start (owner only)
 
 - [ ] Amazon Developer account at https://developer.amazon.com. Amazon has historically charged no registration fee. I couldn't confirm the current fee from an official page, so check it when you register. Registration needs a business or legal name, address and tax interview, plus payout details even for free apps. Check the console for current requirements.
-- [ ] Privacy policy and content-notice pages live on GitHub Pages, with the placeholders filled in. Owner placeholders: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt`; the `<OWNER: test URL>` reviewer playlist.
+- [ ] Privacy policy and content-notice pages live on GitHub Pages, with the placeholders filled in. Owner placeholders: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt`; the `https://kishandonepudi.github.io/FreetiaTV/test-playlist.m3u` reviewer playlist.
 - [ ] Trademark search done (BRAND_KIT §2.3).
 - [ ] `/release-gate` passed; release keystore created (RELEASING.md). Amazon re-signs apps with its own key by default, but you still upload a build signed with **your** key and must keep signing every update with the same key.
 
