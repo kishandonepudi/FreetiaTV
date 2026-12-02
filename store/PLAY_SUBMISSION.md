@@ -9,7 +9,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 - [ ] Google Play developer account: one-time US$25 fee, identity verification, and (for a new personal account) the closed-testing requirement. At the time of writing, new personal accounts must run a closed test with at least 12 testers for 14 continuous days before production access. Check the current rule in the console.
 - [ ] Trademark search for "Freetia" and the mark (BRAND_KIT §2.3), recorded in `standards/TRADEMARK_LOG.md`.
 - [ ] Fill in the placeholders in `docs/*.html` (`CONTACT_EMAIL`, `kishandonepudi/FreetiaTV`), enable GitHub Pages, and check that `https://kishandonepudi.github.io/FreetiaTV/privacy.html` and `content-notice.html` load.
-- [ ] Owner placeholders still to replace: `CONTACT_EMAIL` and the GitHub repo link in `docs/*.html`; `OWNER`/`REPO` in the store URLs and in `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `app/src/main/kotlin/com/freetia/tv/ui/settings/AboutScreen.kt` (the About screen opens these, so they must match the live Pages URLs); the `https://kishandonepudi.github.io/FreetiaTV/test-playlist.m3u` reviewer playlist; the upload keystore; the trademark search.
+- [x] Owner placeholders filled in (2 Dec 2026): contact `gvlandcompany@gmail.com` and repo `kishandonepudi/FreetiaTV` in `docs/*.html`; `PRIVACY_URL` and `CONTENT_NOTICE_URL` in `AboutScreen.kt` match the live Pages URLs; reviewer playlist at `https://kishandonepudi.github.io/FreetiaTV/test-playlist.m3u`. Still owner-only: keep the upload keystore safe, and do the trademark search.
 - [ ] Create the upload keystore (RELEASING.md §1). Keep it offline and never commit it.
 - [ ] Run `/release-gate` (standards/RELEASE_GATE.md). The `apk-gate` hook blocks release builds until a passing checkpoint exists.
 - [ ] Build: `gradlew bundleStoreRelease` (or tag a release so CI builds `FreetiaTV-vX.Y.Z-store.aab`).
@@ -25,7 +25,7 @@ Upload only the `store` build. The `foss` build adds a default playlist on first
 - [ ] Use **Play App Signing** (required for AABs). Let Google generate and hold the app signing key. Your keystore becomes the **upload key**.
 - [ ] Upload `app/build/outputs/bundle/storeRelease/app-store-release.aab`. Play only accepts signed bundles. If you built without a signing config, the bundle is unsigned and Play rejects it, so sign it with your upload key (CI does this through the `FREETIA_KEYSTORE_*` env vars).
 - [ ] Keep the upload key certificate SHA-1/SHA-256 shown in **Setup → App signing** with your records. If the upload key is lost, request an upload key reset there.
-- Build facts the console will check (already met): `targetSdk 36` (required for new apps and updates from 31 Aug 2026), `minSdk 26`, `versionCode 1`, `versionName 1.0.0`, R8 minify and resource shrinking on release, 64-bit and 16 KB page-size compliant (the app ships no native code of its own; if a dependency adds `.so` files, check the "16 KB" warning in the bundle explorer).
+- Build facts the console will check (already met): `targetSdk 36` (required for new apps and updates from 31 Aug 2026), `minSdk 26`, `versionCode 2`, `versionName 1.0.1`, R8 minify and resource shrinking on release, 64-bit and 16 KB page-size compliant (the app ships no native code of its own; if a dependency adds `.so` files, check the "16 KB" warning in the bundle explorer).
 
 ## 3. App content (Policy → App content)
 
@@ -99,7 +99,7 @@ Google requires the form even when nothing is collected. Re-do it if you ever ad
 
 Use `store/LISTING.md` (copy from `fastlane/metadata/android/en-US/`).
 - [ ] Title, short description and full description.
-- [ ] App icon `store/assets/icon-512.png`, feature graphic `store/assets/feature-graphic-1024x500.png`.
+- [ ] App icon `store/assets/icon-512-play.png` (32-bit copy; the 24-bit `icon-512.png` stays for Amazon), feature graphic `store/assets/feature-graphic-1024x500.png`.
 - [ ] Phone screenshots (2–8). **Still to capture** (shot list in `LISTING.md`).
 - [ ] Category: **Video Players & Editors**. Tags: media player, video player.
 - [ ] Contact email (owner) and website (Pages URL).

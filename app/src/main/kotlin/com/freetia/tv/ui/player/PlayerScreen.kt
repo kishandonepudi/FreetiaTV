@@ -51,6 +51,7 @@ import com.freetia.tv.data.settings.ColorButton
 import com.freetia.tv.playback.BufferValues
 import com.freetia.tv.core.system.PipState
 import com.freetia.tv.playback.PlaybackHost
+import com.freetia.tv.core.system.BackgroundPolicy
 import com.freetia.tv.playback.PlayerFactory
 import androidx.lifecycle.Lifecycle
 import androidx.media3.common.MediaMetadata
@@ -162,6 +163,7 @@ private fun PlayerContent(
     }
     val shown = browseFull?.takeIf { it.id == browse?.id } ?: channel
 
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
@@ -201,6 +203,8 @@ private fun PlayerContent(
                         retries++
                         scope.launch {
                             delay(400L * retries)
+                            val visible = lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
+                            if (!BackgroundPolicy.mayRetryPlayback(visible, PlaybackHost.isHandedOff)) return@launch
                             // A live stream that fell behind its window can only recover by jumping back to the live edge.
                             if (e.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) player.seekToDefaultPosition()
                             player.prepare()
@@ -236,7 +240,6 @@ private fun PlayerContent(
 
     // Home: with background play on, the service takes this same player for audio (one decoder); otherwise it stops.
     // Leaving the player screen while visible is a dispose, not a stop, and just stops the stream.
-    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LifecycleStartEffect(player) {
         PlaybackHost.onActivityStart(player)
         if (player.currentMediaItem != null && player.playbackState == Player.STATE_IDLE) {

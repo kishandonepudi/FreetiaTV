@@ -37,6 +37,13 @@ object PlaybackHost {
         }
     }
 
+    fun canHost(p: Player): Boolean = BackgroundPolicy.canHostInBackground(
+        p.playWhenReady,
+        p.playbackState == Player.STATE_READY || p.playbackState == Player.STATE_BUFFERING,
+    )
+
+    val isHandedOff: Boolean get() = handedOff
+
     /** Player for the service's session, or null when there is nothing to host. */
     fun playerForService(): ExoPlayer? = player
 
@@ -75,7 +82,7 @@ object PlaybackHost {
 
     /** Home, screen off or PiP closed. Returns true when playback goes on in the background. */
     fun onActivityStop(context: Context, p: ExoPlayer, backgroundAllowed: Boolean): Boolean {
-        val action = BackgroundPolicy.onActivityStop(backgroundAllowed, p.playWhenReady)
+        val action = BackgroundPolicy.onActivityStop(backgroundAllowed, canHost(p))
         if (action.stopPlayback || player !== p) {
             p.stop()
             return false

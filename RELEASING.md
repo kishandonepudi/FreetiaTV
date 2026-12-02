@@ -44,7 +44,7 @@ Delete `keystore.b64` afterwards.
 
 Go to **Settings → Pages → Source: GitHub Actions**. The `Pages` workflow publishes `docs/` on every push to `main` that changes it. Your privacy policy URL is then `https://kishandonepudi.github.io/FreetiaTV/privacy.html`.
 
-Replace the placeholders `kishandonepudi/FreetiaTV` and `CONTACT_EMAIL` in `docs/*.html` first.
+The placeholders in `docs/*.html` are filled in (repo `kishandonepudi/FreetiaTV`, contact `gvlandcompany@gmail.com`). If either changes, update `docs/*.html` and `PRIVACY_URL` / `CONTENT_NOTICE_URL` in `AboutScreen.kt` together.
 
 ## Cutting a release
 

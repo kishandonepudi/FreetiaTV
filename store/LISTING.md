@@ -10,6 +10,7 @@ Source of truth for the text is `fastlane/metadata/android/en-US/`. This file mi
 | Short description | 80 chars | 1,200 chars (Fire TV shows the first 200) | `Free, ad-free player for the M3U playlists you already have` (fastlane `short_description.txt`) | 59 |
 | Full description | 4,000 chars | 4,000 chars | fastlane `full_description.txt`, reproduced below | 2454 chars |
 | Release notes (v1.0.0, code 1) | 500 chars | n/a | fastlane `changelogs/1.txt` | 416 chars |
+| Release notes (v1.0.1, code 2) | 500 chars | n/a | fastlane `changelogs/2.txt` | 185 chars |
 | Category | Video Players & Editors | Video / Media players (pick the closest Fire TV category the console offers) | | |
 | Contact email | required | required | `gvlandcompany@gmail.com` (same as `docs/privacy.html`) | |
 | Website | optional | optional | `https://kishandonepudi.github.io/FreetiaTV/` | |
@@ -95,7 +96,7 @@ Generated files are in `store/assets/` (rendered from the vector path data in `a
 
 | Asset | Spec | Required | File |
 |---|---|---|---|
-| App icon | 512×512, 32-bit PNG, ≤ 1 MB, full bleed (Play applies the mask) | Yes | `assets/icon-512.png` |
+| App icon | 512×512, 32-bit PNG, ≤ 1 MB, full bleed (Play applies the mask) | Yes | `assets/icon-512-play.png` (RGBA copy of `icon-512.png`) |
 | Feature graphic | 1024×500, PNG or JPEG, no alpha | Yes | `assets/feature-graphic-1024x500.png` |
 | Phone screenshots | 2–8, 16:9 or 9:16, each side 320–3840 px | Yes (the app has a phone form factor) | **To capture** on a phone emulator |
 | TV banner | 1280×720 PNG/JPEG | Yes, for the TV form factor | `assets/tv-banner-1280x720.png` |

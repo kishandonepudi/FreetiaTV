@@ -28,6 +28,7 @@ import com.google.common.util.concurrent.ListenableFuture
 @UnstableApi
 class PlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
+    private var mediaForeground = false
 
     override fun onCreate() {
         super.onCreate()
@@ -63,13 +64,31 @@ class PlaybackService : MediaSessionService() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val player = PlaybackHost.playerForService()
         val session = mediaSession
-        if (player == null || session == null) {
-            showPlaceholderForeground()
+        val hostable = player != null && session != null && PlaybackHost.canHost(player)
+        // Media3 decides on startForeground() later, once its notification controller connects, and the player can go
+        // IDLE (an error retry) in between, so meet the obligation now; Media3's startForeground() with its own id
+        // replaces this. Skip it while Media3 already holds the foreground for this same player: replacing its
+        // notification would drop the Stop control until the next playback event, which plain TS streams never send.
+        if (!hostable || session?.player !== player || !mediaForeground) showPlaceholderForeground()
+        if (player == null || session == null || !hostable) {
+            // Stop only a player still handed off to us; if the screen has taken it back, the user is watching it.
+            if (player != null && PlaybackHost.isHandedOff) PlaybackHost.stopFromService()
             stopSelf()
             return START_NOT_STICKY
         }
         if (session.player !== player) session.player = player
         return super.onStartCommand(intent, flags, startId)
+    }
+
+    override fun onUpdateNotification(session: MediaSession, startInForegroundRequired: Boolean) {
+        // Tracked here because getForegroundServiceType() needs API 29 and Fire OS 7 is API 28. Cleared first: if
+        // Media3's startForeground() is refused (it catches that above us), the next start must post the placeholder.
+        mediaForeground = false
+        super.onUpdateNotification(session, startInForegroundRequired)
+        mediaForeground = startInForegroundRequired
+        // Once Media3 manages the notification, the placeholder must not linger (a no-op while it is still the
+        // foreground notification).
+        getSystemService(NotificationManager::class.java).cancel(PLACEHOLDER_ID)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = mediaSession
@@ -100,7 +119,7 @@ class PlaybackService : MediaSessionService() {
             .setSmallIcon(R.drawable.ic_brand_mark)
             .setContentTitle(getString(R.string.app_name))
             .build()
-        ServiceCompat.startForeground(this, 1, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+        ServiceCompat.startForeground(this, PLACEHOLDER_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
     }
 
     /** Only this app and the system (lock screen, Bluetooth) may control the session. */
@@ -135,5 +154,7 @@ class PlaybackService : MediaSessionService() {
     private companion object {
         const val ACTION_STOP = "com.freetia.tv.STOP"
         const val CHANNEL_ID = "playback"
+        /** Reminders post with their Room row id, so stay far from that range. */
+        const val PLACEHOLDER_ID = Int.MAX_VALUE - 1
     }
 }

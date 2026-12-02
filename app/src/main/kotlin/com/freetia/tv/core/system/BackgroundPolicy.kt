@@ -17,6 +17,18 @@ object BackgroundPolicy {
         if (backgroundAllowed && playing) StopAction(stopPlayback = false, keepAudio = true, disableVideo = true)
         else StopAction(stopPlayback = true, keepAudio = false, disableVideo = false)
 
+    /**
+     * Media3 only calls startForeground() while playWhenReady is set and the player is READY or BUFFERING. A stream
+     * that gave up sits in IDLE with playWhenReady still set; starting the service for it crashes the app ~5 s later.
+     */
+    fun canHostInBackground(playWhenReady: Boolean, readyOrBuffering: Boolean): Boolean = playWhenReady && readyOrBuffering
+
+    /**
+     * A delayed error retry may re-prepare the player only while the screen is visible or the service holds it.
+     * Otherwise a retry landing after Home would decode in the background with no foreground service or notification.
+     */
+    fun mayRetryPlayback(visible: Boolean, handedOffToService: Boolean): Boolean = visible || handedOffToService
+
     /** PiP is phone/tablet only, needs background play on for the playlist, and only while playing. */
     fun shouldEnterPip(isTv: Boolean, pipSupported: Boolean, backgroundAllowed: Boolean, playing: Boolean): Boolean =
         !isTv && pipSupported && backgroundAllowed && playing

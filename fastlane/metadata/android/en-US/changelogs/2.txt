@@ -1,0 +1,3 @@
+Freetia TV 1.0.1
+• Fixes background play: the app no longer closes about 30 seconds after you press Home
+• Privacy policy and content notice links in About now open the right pages

@@ -23,6 +23,20 @@ class BackgroundPolicyTest {
         assertTrue(BackgroundPolicy.onActivityStop(backgroundAllowed = true, playing = false).stopPlayback)
     }
 
+    @Test fun idlePlayerWithPlayWhenReadyIsNotHostedInBackground() {
+        assertFalse(BackgroundPolicy.canHostInBackground(playWhenReady = true, readyOrBuffering = false))
+        assertFalse(BackgroundPolicy.canHostInBackground(playWhenReady = false, readyOrBuffering = true))
+        assertTrue(BackgroundPolicy.canHostInBackground(playWhenReady = true, readyOrBuffering = true))
+        val playing = BackgroundPolicy.canHostInBackground(playWhenReady = true, readyOrBuffering = false)
+        assertTrue(BackgroundPolicy.onActivityStop(backgroundAllowed = true, playing = playing).stopPlayback)
+    }
+
+    @Test fun errorRetryRunsOnlyWhileVisibleOrHostedByService() {
+        assertTrue(BackgroundPolicy.mayRetryPlayback(visible = true, handedOffToService = false))
+        assertTrue(BackgroundPolicy.mayRetryPlayback(visible = false, handedOffToService = true))
+        assertFalse(BackgroundPolicy.mayRetryPlayback(visible = false, handedOffToService = false))
+    }
+
     @Test fun pipNeedsPhoneSupportBackgroundPlayAndPlayback() {
         assertTrue(BackgroundPolicy.shouldEnterPip(isTv = false, pipSupported = true, backgroundAllowed = true, playing = true))
         assertFalse(BackgroundPolicy.shouldEnterPip(isTv = true, pipSupported = true, backgroundAllowed = true, playing = true))
