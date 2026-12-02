@@ -11,7 +11,7 @@ Source of truth for the text is `fastlane/metadata/android/en-US/`. This file mi
 | Full description | 4,000 chars | 4,000 chars | fastlane `full_description.txt`, reproduced below | 2454 chars |
 | Release notes (v1.0.0, code 1) | 500 chars | n/a | fastlane `changelogs/1.txt` | 416 chars |
 | Category | Video Players & Editors | Video / Media players (pick the closest Fire TV category the console offers) | | |
-| Contact email | required | required | **OWNER: fill in** (the same address as `CONTACT_EMAIL` in `docs/privacy.html`) | |
+| Contact email | required | required | `gvlandcompany@gmail.com` (same as `docs/privacy.html`) | |
 | Website | optional | optional | `https://kishandonepudi.github.io/FreetiaTV/` | |
 | Privacy policy URL | required | required | `https://kishandonepudi.github.io/FreetiaTV/privacy.html` | |
 
