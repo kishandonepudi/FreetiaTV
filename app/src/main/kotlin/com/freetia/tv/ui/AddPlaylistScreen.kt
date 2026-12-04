@@ -76,16 +76,25 @@ internal fun defaultPlaylistName(url: String): String =
         ?.takeIf { it.isNotBlank() }
         ?: "My playlist"
 
-/** TV-first form for adding a playlist link; [onAdd] receives a validated, trimmed URL and a non-blank name. */
+/**
+ * TV-first form for adding a playlist link; [onAdd] receives a validated, trimmed URL, a non-blank name and whether
+ * the playlist refreshes each time the app opens.
+ */
 @Composable
-fun AddPlaylistScreen(onAdd: (name: String, url: String) -> Unit, onCancel: () -> Unit) {
+fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) -> Unit, onCancel: () -> Unit) {
     val brand = LocalBrand.current
     var url by rememberSaveable { mutableStateOf("") }
     var name by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    // On by default: providers rotate channels often, and the 10-minute sync floor keeps repeat opens cheap.
+    // Off on low-RAM devices (M8): a playlist download at start competes with cold start and the first channel.
+    val lowRam = (androidx.compose.ui.platform.LocalContext.current.applicationContext as com.freetia.tv.FreetiaApp)
+        .memoryGuard.isLowRamDevice
+    var autoUpdate by rememberSaveable { mutableStateOf(!lowRam) }
     // A quick double OK must not insert the playlist twice before the screen leaves.
     var submitted by remember { mutableStateOf(false) }
     val urlFocus = remember { FocusRequester() }
+    val toggleFocus = remember { FocusRequester() }
     val addFocus = remember { FocusRequester() }
 
     val submit = {
@@ -96,7 +105,7 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String) -> Unit, onCancel: () -
         } else if (!submitted) {
             submitted = true
             val cleanUrl = url.trim()
-            onAdd(name.trim().ifEmpty { defaultPlaylistName(cleanUrl) }, cleanUrl)
+            onAdd(name.trim().ifEmpty { defaultPlaylistName(cleanUrl) }, cleanUrl, autoUpdate)
         }
     }
 
@@ -158,8 +167,20 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String) -> Unit, onCancel: () -
                     isError = false,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { submit() }),
-                    // Geometric search from the wide field picks Cancel, the button nearest its centre.
-                    down = addFocus,
+                    down = toggleFocus,
+                )
+                Spacer(Modifier.height(16.dp))
+                com.freetia.tv.ui.components.SettingToggleRow(
+                    "Refresh when the app opens", autoUpdate, { autoUpdate = it },
+                    subtitle = if (autoUpdate) "Gets new and changed channels each time you start Freetia"
+                    else "Only updates when you choose Refresh in Playlists",
+                    // Geometric search from the wide row picks Cancel, the button nearest its centre.
+                    modifier = Modifier.focusRequester(toggleFocus).focusProperties { down = addFocus },
+                )
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    "You can add more playlists later and switch between them from Playlists on the home screen.",
+                    fontSize = 13.sp, lineHeight = 1.3.em, color = brand.textMuted,
                 )
                 Spacer(Modifier.height(24.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

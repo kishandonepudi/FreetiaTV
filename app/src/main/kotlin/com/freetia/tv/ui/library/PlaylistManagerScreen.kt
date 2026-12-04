@@ -115,8 +115,15 @@ fun PlaylistManagerScreen(nav: Navigator) {
             onDefault = {
                 menuFor = null
                 scope.launch {
-                    if (current.isDefault) app.playlistRepository.clearDefault() else app.playlistRepository.setDefault(current.id)
-                    toast.show(if (current.isDefault) "No default playlist. Priority 1 opens first." else "${current.name} opens first")
+                    if (current.isDefault) {
+                        app.playlistRepository.clearDefault()
+                        toast.show("No default playlist. The one you used last opens first.")
+                    } else {
+                        app.playlistRepository.setDefault(current.id)
+                        // Last used outranks the flag at start, so point it here too or the choice would not show.
+                        app.settings.lastPlaylistId.set(current.id)
+                        toast.show("${current.name} opens first")
+                    }
                 }
             },
             onCheck = {

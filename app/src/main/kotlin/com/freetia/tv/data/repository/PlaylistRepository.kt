@@ -30,14 +30,13 @@ class PlaylistRepository(private val db: FreetiaDatabase, private val urls: Play
         return saved
     }
 
-    /** A playlist added by the user: the first one auto-updates, later ones start with it off (§3.2). None is flagged default, so priority order decides which opens (§8). */
-    suspend fun addNew(name: String, url: String): PlaylistEntity {
-        val first = StartupRules.autoUpdateDefault(dao.getCount())
-        return add(
-            PlaylistEntity(name = name, sourceUrl = "", isDefault = false, updateOnStartup = first, resumeLastChannel = true),
-            url,
-        )
-    }
+    /** A playlist added by the user. None is flagged default; the last used playlist decides which opens (§8). */
+    suspend fun addNew(name: String, url: String, updateOnStartup: Boolean): PlaylistEntity = add(
+        PlaylistEntity(
+            name = name, sourceUrl = "", isDefault = false, updateOnStartup = updateOnStartup, resumeLastChannel = true,
+        ),
+        url,
+    )
 
     /** Decrypted source URL for display in the edit form or for export. Never log it. */
     fun sourceUrl(playlist: PlaylistEntity): String? = urls.get(playlist.sourceUrl)

@@ -8,6 +8,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -64,6 +66,8 @@ fun PlayerMenu(
             .widthIn(max = 420.dp)
             .fillMaxWidth()
             .background(brand.scrimStrong)
+            // Taps on the panel's gaps and headings must not reach the player, where a tap closes the panel.
+            .pointerInput(Unit) { detectTapGestures { } }
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
         Text("Player options", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = brand.textPrimary)

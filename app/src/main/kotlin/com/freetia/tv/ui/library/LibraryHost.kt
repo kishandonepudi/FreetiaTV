@@ -102,7 +102,8 @@ fun LibraryHost(nav: Navigator, session: AppSession, started: MutableState<Boole
             return@LaunchedEffect
         }
 
-        val candidates = StartupRules.candidates(playlists, app.settings.defaultPlaylistId.get())
+        val s = app.settings
+        val candidates = StartupRules.candidates(playlists, s.defaultPlaylistId.get(), s.lastPlaylistId.get())
         val failed = ArrayList<PlaylistEntity>()
         var chosen: PlaylistEntity? = null
         for (candidate in candidates) {
@@ -111,7 +112,7 @@ fun LibraryHost(nav: Navigator, session: AppSession, started: MutableState<Boole
         }
         // Nothing loaded anywhere: stay on the first choice; its list explains what to do.
         val target = chosen ?: candidates.first()
-        if (target.id != session.activePlaylist.value?.id) session.selectPlaylist(target.id)
+        if (target.id != session.activePlaylist.value?.id) session.selectPlaylist(target.id, remember = false)
         if (failed.isNotEmpty() && chosen != null) {
             val names = failed.joinToString(", ") { it.name }
             toast.show("$names couldn't load. Showing ${chosen.name} instead.", isError = true)

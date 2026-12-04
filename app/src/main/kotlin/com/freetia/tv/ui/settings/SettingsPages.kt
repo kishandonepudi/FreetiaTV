@@ -236,7 +236,7 @@ internal fun StartupPage(nav: Navigator) {
         item {
             SettingChoiceRow(
                 "Playlist to open", ids, startupId, { c.set(s.defaultPlaylistId, it) },
-                label = { if (it == 0L) "Default playlist" else names[it] ?: "Default playlist" },
+                label = { if (it == 0L) "Last used" else names[it] ?: "Last used" },
                 subtitle = "If it cannot load, the next playlist is tried",
                 modifier = Modifier.describe("Playlist to open at start"),
             )

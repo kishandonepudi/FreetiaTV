@@ -14,6 +14,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -42,12 +44,17 @@ fun ChannelOverlay(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = currentIndex)
     val currentFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { currentFocus.requestFocus() } }
+    // A side drawer, never the whole screen: on a portrait phone a strip of video stays visible to tap or swipe
+    // back to.
+    val screenWidth = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp
+    val panelWidth = minOf(380f, screenWidth * 0.85f).dp
     Column(
         modifier
             .fillMaxHeight()
-            .widthIn(max = 380.dp)
-            .fillMaxWidth()
+            .width(panelWidth)
             .background(brand.scrimStrong)
+            // Taps on the panel's gaps and headings must not reach the player, where a tap closes the panel.
+            .pointerInput(Unit) { detectTapGestures { } }
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
         FocusPill("Player options", onOptions, modifier = Modifier.fillMaxWidth())

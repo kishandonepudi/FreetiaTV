@@ -74,8 +74,8 @@ private fun Screen(route: Route, nav: Navigator, session: AppSession) {
         Route.Home -> HomeRoute(nav, session)
         is Route.Player -> PlayerRoute(route, nav, session)
         Route.AddPlaylist -> AddPlaylistScreen(
-            onAdd = { name, url ->
-                session.addPlaylist(name, url)
+            onAdd = { name, url, autoUpdate ->
+                session.addPlaylist(name, url, autoUpdate)
                 nav.popToHome()
             },
             onCancel = { nav.pop() },

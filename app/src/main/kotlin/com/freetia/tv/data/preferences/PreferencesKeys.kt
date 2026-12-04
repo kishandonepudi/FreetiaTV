@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.*
 object PreferencesKeys {
     // Startup settings
     val DEFAULT_PLAYLIST_ID = longPreferencesKey("default_playlist_id")
+    val LAST_PLAYLIST_ID = longPreferencesKey("last_playlist_id")
     val OPEN_PLAYER_ON_STARTUP = booleanPreferencesKey("open_player_on_startup")
     val AUTO_START_ON_TV = booleanPreferencesKey("auto_start_on_tv")
     val RESUME_LAST_CHANNEL = booleanPreferencesKey("resume_last_channel")

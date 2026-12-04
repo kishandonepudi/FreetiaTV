@@ -62,7 +62,7 @@ object SettingRules {
     /** Never in the settings section: secrets (own sections), per-device ids, first-run markers, opt-in analytics. */
     val excluded: Set<String> = setOf(
         "pin_hash", "recovery_code_hash", "recovery_question", "recovery_answer_hash", "epg_source_url",
-        "default_playlist_id", "active_profile_id", "first_run_completed", "default_playlist_seeded",
+        "default_playlist_id", "last_playlist_id", "active_profile_id", "first_run_completed", "default_playlist_seeded",
         "first_run_pin_setup", "auto_start_setup_shown", "analytics_enabled",
     )
 

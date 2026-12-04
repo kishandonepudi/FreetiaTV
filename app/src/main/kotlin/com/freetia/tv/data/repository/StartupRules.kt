@@ -7,12 +7,15 @@ import com.freetia.tv.data.model.PlaylistEntity
 object StartupRules {
 
     /**
-     * One playlist opens directly. Otherwise: the Settings startup playlist, then the default flag, then priority 1.
+     * One playlist opens directly. Otherwise: the Settings startup playlist, then the one the user last picked or
+     * added, then the default flag, then priority 1. Last used beats the flag because the foss build seeds a flagged
+     * playlist, and a user who adds their own expects theirs to come back next time.
      */
-    fun select(playlists: List<PlaylistEntity>, settingsStartupId: Long = 0L): PlaylistEntity? {
+    fun select(playlists: List<PlaylistEntity>, settingsStartupId: Long = 0L, lastUsedId: Long = 0L): PlaylistEntity? {
         val ordered = playlists.sortedBy { it.priority }
         if (ordered.size <= 1) return ordered.firstOrNull()
         return ordered.firstOrNull { it.id == settingsStartupId }
+            ?: ordered.firstOrNull { it.id == lastUsedId }
             ?: ordered.firstOrNull { it.isDefault }
             ?: ordered.first()
     }
@@ -21,9 +24,13 @@ object StartupRules {
      * The chosen playlist first, then the failure fallback: each next priority after it, wrapping to the higher
      * priorities that come before it.
      */
-    fun candidates(playlists: List<PlaylistEntity>, settingsStartupId: Long = 0L): List<PlaylistEntity> {
+    fun candidates(
+        playlists: List<PlaylistEntity>,
+        settingsStartupId: Long = 0L,
+        lastUsedId: Long = 0L,
+    ): List<PlaylistEntity> {
         val ordered = playlists.sortedBy { it.priority }
-        val first = select(ordered, settingsStartupId) ?: return emptyList()
+        val first = select(ordered, settingsStartupId, lastUsedId) ?: return emptyList()
         val at = ordered.indexOf(first)
         return ordered.drop(at) + ordered.take(at)
     }
@@ -44,9 +51,6 @@ object StartupRules {
         }
         return channels.firstOrNull()
     }
-
-    /** §3.2: on for the first playlist, off for the rest. */
-    fun autoUpdateDefault(existingPlaylistCount: Int): Boolean = existingPlaylistCount == 0
 
     /** Moves the matching item by [delta] places; unchanged at either end or when nothing matches. */
     fun <T> move(list: List<T>, delta: Int, matches: (T) -> Boolean): List<T> {

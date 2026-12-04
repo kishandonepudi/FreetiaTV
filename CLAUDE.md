@@ -7,6 +7,9 @@
 4. **Before building any release APK/AAB, opening a PR or tagging:** run `/release-gate`. It runs the full script plus the `brand-ux-reviewer`, `code-security-reviewer` and `performance-reviewer` agents in parallel. The `.claude/hooks/apk-gate.js` hook blocks release builds until a fresh passing checkpoint exists.
 5. **For UI changes, also do a D-pad pass on the TV emulator** (`Television_4K` AVD in `D:\Android\avd`) and check screenshots before saying the change is done.
 6. **Every Freetia app must show the brand logo** (`ic_brand_mark`, launcher and banner assets) in the placements listed in BRAND_KIT §2.2.
+7. **Last step of every change: run the `release-manager` agent** after `/release-gate` passes.
+   - It does the build side: bumps the version, writes the Play changelog, checks the gate checkpoint, builds the signed `store` AAB and returns an upload plan for **Closed testing - Alpha**.
+   - The main session then uploads and rolls the release out to testers only after the user confirms. Uploading, tagging and pushing are outward-facing, so the agent never does them itself.
 
 ## Project Overview
 Freetia TV is a free, ad-free IPTV player for Android phones, tablets, Android TV, and Fire TV. It plays channels from user-supplied M3U/M3U8 playlist URLs with support for EPG, reminders, child safety, and full D-pad navigation.

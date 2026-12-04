@@ -1,0 +1,6 @@
+Freetia TV 1.0.2
+• Your playlist is remembered: the one you last picked or added opens next time, unless you set a startup playlist
+• New "Refresh when the app opens" option when you add a playlist
+• Phones: tap the playlist name at the top to switch or add a playlist
+• Phones: tap the video for player controls (quality, captions, play/pause, next channel); swipe right for the channel list
+• Channels start faster and then switch to the best quality your connection allows

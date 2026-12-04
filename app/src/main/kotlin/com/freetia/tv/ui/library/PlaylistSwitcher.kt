@@ -33,6 +33,7 @@ fun PlaylistSwitcherDialog(
     onManage: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    onAdd: (() -> Unit)? = null,
 ) {
     BrandDialog(
         title = "Playlists",
@@ -56,7 +57,14 @@ fun PlaylistSwitcherDialog(
                     value = if (!showAll && p.id == activeId) "Showing" else null, showChevron = false,
                 )
             }
-            item(key = "manage") { SettingActionRow("Manage playlists", onManage, subtitle = "Add, rename, reorder, refresh") }
+            if (onAdd != null) {
+                item(key = "add") {
+                    SettingActionRow("+ Add playlist", onAdd, subtitle = "Paste another M3U link", showChevron = false)
+                }
+            }
+            item(key = "manage") {
+                SettingActionRow("Manage playlists", onManage, subtitle = "Rename, reorder, refresh, auto-update")
+            }
         }
     }
 }

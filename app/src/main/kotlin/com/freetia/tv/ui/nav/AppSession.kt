@@ -10,6 +10,7 @@ import com.freetia.tv.core.safety.ChannelFilter
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.model.PlaylistEntity
+import com.freetia.tv.data.repository.StartupRules
 import com.freetia.tv.ui.components.BrandToastState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -51,13 +52,13 @@ class AppSession(
     val playlists: StateFlow<List<PlaylistEntity>?> =
         app.playlistRepository.observeAll().stateIn(scope, SharingStarted.Eagerly, null)
 
-    /** In-session choice, then Settings > Startup playlist, then the default flag, then priority 1 (§3.1). */
+    /** In-session choice, then the startup rules: Startup setting, last used, default flag, priority 1 (§3.1). */
     val activePlaylist: StateFlow<PlaylistEntity?> =
-        combine(playlists.filterNotNull(), selectedPlaylistId, app.settings.defaultPlaylistId.flow) { list, selected, startup ->
-            list.firstOrNull { it.id == selected }
-                ?: list.firstOrNull { it.id == startup }
-                ?: list.firstOrNull { it.isDefault }
-                ?: list.firstOrNull()
+        combine(
+            playlists.filterNotNull(), selectedPlaylistId,
+            app.settings.defaultPlaylistId.flow, app.settings.lastPlaylistId.flow,
+        ) { list, selected, startup, last ->
+            list.firstOrNull { it.id == selected } ?: StartupRules.select(list, startup, last)
         }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, null)
 
     /**
@@ -76,9 +77,14 @@ class AppSession(
     /** Last channel shown in the player, so the list can restore focus to it. */
     var lastWatchedChannelId: Long? by mutableStateOf(null)
 
-    /** Switches the source shown by Home and the player without leaving the player (§3.1 "Switching"). */
-    fun selectPlaylist(id: Long) {
+    /**
+     * Switches the source shown by Home and the player without leaving the player (§3.1 "Switching"). A user's
+     * choice is [remember]ed so it reopens next start; the startup fallback passes false, so one failed load does not
+     * replace the user's playlist for good.
+     */
+    fun selectPlaylist(id: Long, remember: Boolean = true) {
         selectedPlaylistId.value = id
+        if (remember) app.appScope.launch { app.settings.lastPlaylistId.set(id) }
     }
 
     /** A playlist's channels (slim rows) with Child Safe Mode and "hide dead streams" applied. */
@@ -101,11 +107,10 @@ class AppSession(
      * Saves a new playlist (URL into encrypted storage) and downloads it. appScope, not a UI scope: the first
      * download must finish even if the user leaves the app meanwhile.
      */
-    fun addPlaylist(name: String, url: String) {
+    fun addPlaylist(name: String, url: String, updateOnStartup: Boolean) {
         app.appScope.launch {
-            // §3.2: the first playlist is the default and updates at start; later ones start with both off.
-            val saved = app.playlistRepository.addNew(name, url)
-            selectedPlaylistId.value = saved.id
+            val saved = app.playlistRepository.addNew(name, url, updateOnStartup)
+            selectPlaylist(saved.id)
             app.playlistSyncer.sync(saved, force = true)
         }
     }

@@ -94,10 +94,22 @@ class StartupRulesTest {
     }
 
     @Test
-    fun autoUpdateIsOnOnlyForTheFirstPlaylist() {
-        assertEquals(true, StartupRules.autoUpdateDefault(0))
-        assertEquals(false, StartupRules.autoUpdateDefault(1))
-        assertEquals(false, StartupRules.autoUpdateDefault(12))
+    fun lastUsedPlaylistBeatsDefaultFlag_whenNoStartupSetting() {
+        val list = listOf(playlist(1, 1, default = true), playlist(2, 2), playlist(3, 3))
+        assertEquals(3L, StartupRules.select(list, lastUsedId = 3)?.id)
+        assertEquals(listOf(3L, 1L, 2L), StartupRules.candidates(list, lastUsedId = 3).map { it.id })
+    }
+
+    @Test
+    fun startupSettingBeatsLastUsed() {
+        val list = listOf(playlist(1, 1), playlist(2, 2), playlist(3, 3))
+        assertEquals(2L, StartupRules.select(list, settingsStartupId = 2, lastUsedId = 3)?.id)
+    }
+
+    @Test
+    fun deletedLastUsedFallsBackToDefaultFlag() {
+        val list = listOf(playlist(1, 1), playlist(2, 2, default = true))
+        assertEquals(2L, StartupRules.select(list, lastUsedId = 99)?.id)
     }
 
     @Test

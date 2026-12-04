@@ -6,6 +6,7 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -63,11 +64,22 @@ import com.freetia.tv.ui.nav.Route
 import com.freetia.tv.ui.nav.route
 import com.freetia.tv.ui.theme.LocalBrand
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val TAG = "PlayerScreen"
 
-private enum class Overlay { NONE, CHANNELS, MENU }
+// CONTROLS is touch only: a remote never opens it, so TV keys keep their meaning (OK = channel list, Menu = options).
+private enum class Overlay { NONE, CONTROLS, CHANNELS, MENU }
+
+private const val CONTROLS_HIDE_MS = 4_000L
+private const val SWIPE_THRESHOLD_DP = 64
+private const val LOCK_SETTLE_MS = 8_000L
+private val KEYS_KEEPING_CONTROLS = setOf(
+    AndroidKeyEvent.KEYCODE_BACK, AndroidKeyEvent.KEYCODE_VOLUME_UP, AndroidKeyEvent.KEYCODE_VOLUME_DOWN,
+    AndroidKeyEvent.KEYCODE_VOLUME_MUTE,
+)
 
 /** Survives the screen being rebuilt on a channel change, so long-press Back can return to the previous channel. */
 object PlayerHistory {
@@ -140,6 +152,10 @@ private fun PlayerContent(
     var captionsOn by remember { mutableStateOf(false) }
     var audioPref by remember { mutableStateOf("") }
     var backLong by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(player.isPlaying) }
+    // Bumped by every tap on the controls, so they stay up while the user is using them.
+    var controlsTick by remember { mutableIntStateOf(0) }
+    val canRotate = remember { !com.freetia.tv.core.util.DeviceDetector.isTV(context) }
 
     val osdSeconds by s.osdTimeoutSeconds.flow.collectAsState(s.osdTimeoutSeconds.default)
     val instant by s.channelChangeInstant.flow.collectAsState(s.channelChangeInstant.default)
@@ -185,12 +201,10 @@ private fun PlayerContent(
                 }
             }
 
+            override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+
             override fun onVideoSizeChanged(size: VideoSize) {
                 height = size.height
-                if (lockedHeight == null && lockQuality && size.height > 0) {
-                    lockedHeight = size.height
-                    player.selectResolution(size.height)
-                }
                 if (autoQuality && notify && lockedHeight == null) {
                     watcher.onHeight(size.height)?.let { toast.show(it) }
                 }
@@ -256,6 +270,19 @@ private fun PlayerContent(
         onDispose { PlaybackHost.backgroundAllowed = false }
     }
     LaunchedEffect(inPip) { if (inPip) { overlay = Overlay.NONE; bannerTick = 0; digits = "" } }
+    LaunchedEffect(overlay, controlsTick) {
+        if (overlay != Overlay.CONTROLS) return@LaunchedEffect
+        // Paused, the controls stay so the play button is there to tap. Read through snapshotFlow so play/pause
+        // does not recompose the whole player screen.
+        snapshotFlow { playing }.collectLatest { if (it) { delay(CONTROLS_HIDE_MS); overlay = Overlay.NONE } }
+    }
+    // The rotate button forces landscape; leaving the player hands orientation back to the sensor.
+    DisposableEffect(Unit) {
+        onDispose {
+            (context as? android.app.Activity)?.requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
 
     LaunchedEffect(channel.id) {
         PlayerHistory.visit(channel.id)
@@ -265,6 +292,7 @@ private fun PlayerContent(
         variantStepped = false
         defaultQualityDone = false
         lockedHeight = null
+        height = 0
         watcher.reset()
         captionsOn = channel.isCaptionsEnabled
         audioPref = channel.preferredAudioLanguage
@@ -280,6 +308,18 @@ private fun PlayerContent(
         player.prepare()
         player.playWhenReady = true
         bannerTick++
+        // Lock quality pins the resolution once it has settled, not the first one shown: the player starts low on
+        // purpose (PlayerFactory fast start) and climbs within a few seconds. Waiting here, after the height reset
+        // above, means the wait counts from this channel's first frame; a channel change cancels it.
+        if (s.lockQuality.get()) {
+            snapshotFlow { height }.first { it > 0 }
+            delay(LOCK_SETTLE_MS)
+            // Re-read: the user may have turned Lock quality off from the menu during the wait.
+            if (lockedHeight == null && height > 0 && s.lockQuality.get()) {
+                lockedHeight = height
+                player.selectResolution(height)
+            }
+        }
     }
     LaunchedEffect(bannerTick) { if (bannerTick > 0) { delay(osdSeconds * 1_000L); bannerTick = 0 } }
     LaunchedEffect(bannerTick > 0) {
@@ -333,11 +373,32 @@ private fun PlayerContent(
             .background(Color.Black)
             .focusRequester(focus)
             .focusable()
-            .semantics { contentDescription = "Playing ${shown.name}. Press OK or tap to open the channel list." }
-            .pointerInput(Unit) { detectTapGestures { overlay = Overlay.CHANNELS } }
+            .semantics {
+                contentDescription = "Playing ${shown.name}. Tap for player controls, or swipe right for channels."
+            }
+            // Touch: a tap toggles the controls (or closes an open panel); a left-to-right swipe opens the channel
+            // list and a right-to-left one closes it. Swipes start anywhere, as the screen edge is the system Back.
+            .pointerInput(Unit) {
+                detectTapGestures { overlay = if (overlay == Overlay.NONE) Overlay.CONTROLS else Overlay.NONE }
+            }
+            .pointerInput(Unit) {
+                val threshold = SWIPE_THRESHOLD_DP.dp.toPx()
+                var dragged = 0f
+                detectHorizontalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        if (dragged > threshold && overlay != Overlay.MENU) overlay = Overlay.CHANNELS
+                        else if (dragged < -threshold && overlay == Overlay.CHANNELS) overlay = Overlay.NONE
+                    },
+                ) { change, amount -> change.consume(); dragged += amount }
+            }
             .onKeyEvent { event ->
-                if (overlay != Overlay.NONE) return@onKeyEvent false
                 val code = event.nativeKeyEvent.keyCode
+                // A remote or keyboard paired to a phone: a key hides the touch controls and still acts.
+                // Back closes them itself (BackHandler).
+                // Volume keys only change the volume.
+                if (overlay == Overlay.CONTROLS && code !in KEYS_KEEPING_CONTROLS) overlay = Overlay.NONE
+                if (overlay != Overlay.NONE) return@onKeyEvent false
                 if (code == AndroidKeyEvent.KEYCODE_BACK) {
                     return@onKeyEvent handleBack(event.type, event.nativeKeyEvent.repeatCount)
                 }
@@ -434,6 +495,62 @@ private fun PlayerContent(
         }
 
         when (overlay) {
+            Overlay.CONTROLS -> {
+                val now = System.currentTimeMillis()
+                val activity = context as? android.app.Activity
+                val landscape = androidx.compose.ui.platform.LocalConfiguration.current.orientation ==
+                    android.content.res.Configuration.ORIENTATION_LANDSCAPE
+                fun touched(action: () -> Unit) { controlsTick++; action() }
+                PlayerControls(
+                    infoProvider = { ControlsInfo(
+                        channel = shown,
+                        now = epg.firstOrNull()?.takeIf { it.start <= now }?.title,
+                        playing = playing,
+                        buffering = buffering,
+                        quality = when {
+                            height <= 0 -> ""
+                            lockedHeight != null -> "${height}p"
+                            lockQuality -> "${height}p · Locking…"
+                            else -> "${height}p · Auto"
+                        },
+                        captionsOn = captionsOn,
+                        aspect = aspectLabel(aspect),
+                        canRotate = canRotate && activity != null,
+                    ) },
+                    onBack = { nav.pop() },
+                    onPlayPause = { touched { if (player.isPlaying) player.pause() else player.play() } },
+                    onPrevious = { touched { step(-1) } },
+                    onNext = { touched { step(+1) } },
+                    onCaptions = {
+                        touched {
+                            captionsOn = !captionsOn
+                            player.setCaptionsEnabled(captionsOn)
+                            val on = captionsOn
+                            scope.launch { app.database.channelDao().updateCaptionsEnabled(channel.id, on) }
+                            toast.show(if (on) "Captions on" else "Captions off")
+                        }
+                    },
+                    onOptions = { overlay = Overlay.MENU },
+                    onChannels = { overlay = Overlay.CHANNELS },
+                    onAspect = {
+                        touched {
+                            val modes = AspectRatioMode.entries
+                            val next = modes[(modes.indexOf(aspect) + 1) % modes.size]
+                            scope.launch { s.aspectRatio.set(next) }
+                            toast.show("Picture: ${aspectLabel(next)}")
+                        }
+                    },
+                    onRotate = {
+                        touched {
+                            // Flip from the orientation on screen, not the one requested: a phone already held
+                            // landscape starts UNSPECIFIED, and asking for landscape again would do nothing.
+                            activity?.requestedOrientation =
+                                if (landscape) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
+                                else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        }
+                    },
+                )
+            }
             Overlay.CHANNELS -> ChannelOverlay(
                 channels, channel.id,
                 onPick = { picked ->

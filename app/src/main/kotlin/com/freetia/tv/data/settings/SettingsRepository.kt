@@ -50,8 +50,10 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     val all: List<Pref<*>> get() = registry
 
     // Startup
-    /** 0 = follow the playlist default flag, then priority 1. */
+    /** 0 = the last used playlist, then the playlist default flag, then priority 1. */
     val defaultPlaylistId = pref(K.DEFAULT_PLAYLIST_ID, 0L)
+    /** The playlist the user last picked or added. A per-device id, so it is never backed up. */
+    val lastPlaylistId = pref(K.LAST_PLAYLIST_ID, 0L)
     /** true = Player on launch (resume/first channel), false = Home. */
     val openPlayerOnStartup = pref(K.OPEN_PLAYER_ON_STARTUP, true)
     val autoStartOnTv = pref(K.AUTO_START_ON_TV, false)

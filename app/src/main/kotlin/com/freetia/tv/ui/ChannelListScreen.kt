@@ -24,6 +24,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -188,6 +190,13 @@ fun ChannelListScreen(
                 if (allView) null else playlist,
                 if (allView) 0 else if (paged) totalCount else shown.size,
                 if (allView) "All playlists" else null,
+                // Phones: the playlist actions sit at the far end of a long chip row, so the title is the switcher.
+                // TV keeps its rail item, so the header adds no extra D-pad stop there.
+                onSwitch = if (!wide && playlistsLoaded && !allPlaylists.isNullOrEmpty()) {
+                    { showSwitcher = true }
+                } else {
+                    null
+                },
             )
             if (!allView && playlist != null && !playlist.lastUpdateSuccess && totalCount > 0) {
                 Text("⚠ Update failed — showing saved channels", fontSize = 13.sp, color = brand.error)
@@ -256,6 +265,7 @@ fun ChannelListScreen(
             },
             onManage = { showSwitcher = false; nav.push(Route.Playlists) },
             onDismiss = { showSwitcher = false },
+            onAdd = { showSwitcher = false; onAddPlaylist() },
         )
     }
 }
@@ -323,7 +333,7 @@ private fun Modifier.bottomFade(ink: Color): Modifier = drawWithCache {
 }
 
 @Composable
-private fun Header(playlist: PlaylistEntity?, count: Int, title: String? = null) {
+private fun Header(playlist: PlaylistEntity?, count: Int, title: String? = null, onSwitch: (() -> Unit)? = null) {
     val context = LocalContext.current
     val brand = LocalBrand.current
     var now by remember { mutableStateOf(Date()) }
@@ -335,15 +345,42 @@ private fun Header(playlist: PlaylistEntity?, count: Int, title: String? = null)
         Spacer(Modifier.width(12.dp))
         // Name and count share the free space; only the name shrinks, so the clock stays pinned to the right edge.
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                title ?: playlist?.name ?: "Freetia TV",
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = brand.textPrimary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            val name = title ?: playlist?.name ?: "Freetia TV"
+            if (onSwitch != null) {
+                com.freetia.tv.ui.components.FocusSurface(
+                    onClick = onSwitch,
+                    shape = RoundedCornerShape(10.dp),
+                    unfocusedColor = Color.Transparent,
+                    modifier = Modifier.weight(1f, fill = false).semantics {
+                        contentDescription = "$name. Change or add a playlist"
+                    },
+                ) { focused ->
+                    Row(
+                        Modifier.heightIn(min = 48.dp).padding(start = 4.dp, end = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            name, fontSize = 22.sp, fontWeight = FontWeight.Bold,
+                            color = if (focused) brand.ink else brand.textPrimary,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                        )
+                        androidx.compose.material3.Icon(
+                            Icons.Filled.ArrowDropDown, contentDescription = null,
+                            tint = if (focused) brand.ink else brand.textPrimary,
+                        )
+                    }
+                }
+            } else {
+                Text(
+                    name,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = brand.textPrimary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
             if (count > 0) {
                 Spacer(Modifier.width(12.dp))
                 Text("$count channels", fontSize = 14.sp, color = brand.textMuted, maxLines = 1)
