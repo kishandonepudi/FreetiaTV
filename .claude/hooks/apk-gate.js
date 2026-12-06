@@ -1,14 +1,17 @@
 #!/usr/bin/env node
 // PreToolUse hook (standards/RELEASE_GATE.md): blocks Gradle tasks that build release variants unless
-// .claude/checkpoints/release-gate.json records a passing gate and is newer than every gated input.
+// .claude/checkpoints/release-gate.json records a passing gate whose fingerprint still matches the gated inputs.
 // Fails closed: any error denies, because a non-zero exit would not block the tool call.
 //
 // Checkpoint schema (written by /release-gate, see .claude/skills/release-gate/SKILL.md):
 //   { "time": ISO-8601, "mode": "full|fast", "commit": "...",
+//     "base": "<commit the reviews started from, or null for a full review>",
+//     "fingerprint": "<node scripts/change-scope.js fingerprint at gate time>",
 //     "script": { "pass": true, "checks": {...} },          // copy of build/quality-gate.json
-//     "reviews": { "brand-ux": "PASS", "code-security": "PASS", "performance": "PASS" },
+//     "reviews": { "brand-ux": "PASS|N/A", "code-security": "PASS|N/A", "performance": "PASS|N/A" },
 //     "changeSet": [...] }
-// Allowed only when script.pass === true and reviews is a non-empty object whose values are all "PASS".
+// Allowed only when script.pass === true, the fingerprint matches, and every reviewer that scripts/change-scope.js
+// says the change needs recorded "PASS". "N/A" is accepted only for reviewers the change doesn't need.
 // scripts/quality-gate.* are the gate itself and are not blocked; only direct gradle/gradlew invocations are.
 const fs = require('fs');
 const path = require('path');
@@ -75,13 +78,34 @@ function check(command) {
     deny(`Release-gate checkpoint is unreadable or corrupt (${e.message}). Rerun /release-gate.`);
   }
   const reviews = gate && gate.reviews;
-  const reviewsOk = reviews && typeof reviews === 'object' && !Array.isArray(reviews) &&
-    Object.keys(reviews).length > 0 && Object.values(reviews).every((v) => v === 'PASS');
-  if (!reviewsOk) deny('Last release gate did not record a PASS from every reviewer. Fix findings and rerun /release-gate.');
+  const reviewsShapeOk = reviews && typeof reviews === 'object' && !Array.isArray(reviews) &&
+    Object.keys(reviews).length > 0 && Object.values(reviews).every((v) => v === 'PASS' || v === 'N/A');
+  if (!reviewsShapeOk) deny('Last release gate has a reviewer that did not PASS. Fix findings and rerun /release-gate.');
   if (!gate.script || gate.script.pass !== true) {
     deny('Last release gate has no passing script result (script.pass must be true). Rerun scripts/quality-gate.ps1 and /release-gate.');
   }
 
+  if (typeof gate.fingerprint === 'string') {
+    // Content-hash staleness (standards/AGENT_TEAM.md §4): touching a file, or bumping only versionCode/versionName,
+    // keeps the gate valid; any real edit to a gated input invalidates it.
+    const scope = require(path.join(root, 'scripts', 'change-scope.js'));
+    if (scope.fingerprint() !== gate.fingerprint) {
+      deny('Release gate is stale: a gated input (app/src, Gradle files and wrapper, standards, scripts, gate hooks/agents/settings) changed after the last gate. Rerun /release-gate.');
+    }
+    // Re-derive who had to review, so a checkpoint can't mark a required reviewer N/A.
+    const base = gate.base === undefined ? null : gate.base;
+    const problem = scope.baseProblem(base);
+    if (problem) deny(`Release gate checkpoint is not trustworthy: ${problem}. Rerun /release-gate.`);
+    const { reviewers } = scope.classify(scope.changedFiles(base), base);
+    const missing = Object.keys(reviewers).filter((r) => reviewers[r].length > 0 && reviews[r] !== 'PASS');
+    if (missing.length) deny(`Release gate skipped required reviewer(s): ${missing.join(', ')}. Rerun /release-gate.`);
+    process.exit(0);
+  }
+
+  // Legacy checkpoint (no fingerprint): every reviewer must PASS and the file must be newer than every input.
+  if (!Object.values(reviews).every((v) => v === 'PASS')) {
+    deny('Last release gate did not record a PASS from every reviewer. Fix findings and rerun /release-gate.');
+  }
   const newest = newestMtime([
     'app/src', 'app/build.gradle.kts', 'app/proguard-rules.pro', 'build.gradle.kts', 'settings.gradle.kts',
     'gradle.properties', 'gradle/libs.versions.toml', 'standards', 'scripts',

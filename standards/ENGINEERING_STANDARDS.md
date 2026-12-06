@@ -1,6 +1,6 @@
 # Engineering standards
 
-Version 1.0 (14 Nov 2026). Applies to Kotlin, Gradle, resources and tests in every Freetia Android app.
+Version 1.1 (6 Dec 2026). Applies to Kotlin, Gradle, resources and tests in every Freetia Android app.
 
 ## 1. Architecture
 - **Layers:** `data` (Room, parsers, repositories, sync) → `core` (security, cache, memory, input, timers) → `ui` (Compose screens) → `playback` / `work` / `receiver`. UI never touches OkHttp or SQL directly.
@@ -51,7 +51,7 @@ The target floor is the **Fire TV Stick Lite: 1 GB RAM, an app heap of about 192
 ## 5. Testing
 - **Unit tests** (`app/src/test`) for every parser, the syncer, encryption and pure logic. A new parser branch needs a new test.
 - **Database tests** (instrumented) for every new DAO query.
-- **Manual D-pad pass** on the TV emulator for every UI change: reach every control without touch, and check Back from every screen.
+- **D-pad pass** on the TV emulator for every UI change: reach every control without touch, and check Back from every screen. `scripts/tv-smoke.ps1` drives it and reports focus as text; the `tv-qa-tester` agent runs it in `/release-gate`.
 - Tests are named `whatHappens_whenCondition`. They use no network: use fixtures in `src/test/resources`.
 
 ## 6. Dependencies
