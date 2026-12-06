@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Brand glyph: an "F" whose middle arm is a detached play triangle. Kept inside the 66dp adaptive-icon safe zone.
-     Geometry is defined in standards/BRAND_KIT.md; do not redraw by hand. -->
+<!-- Brand glyph "Guide F": a stem plus TV-guide programme blocks, the second row ending in a live dot.
+     Kept inside the 66dp adaptive-icon safe zone. Geometry is defined in standards/BRAND_KIT.md; do not redraw by hand. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -8,8 +8,5 @@
     android:viewportHeight="108">
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M43,33 H67 A5,5 0 0 1 67,43 H48 V70 A5,5 0 0 1 38,70 V38 A5,5 0 0 1 43,33 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M53,48.5 Q52,48 52,49.2 V65.8 Q52,67 53,66.5 L69,58.6 Q70.5,57.5 69,56.4 Z" />
+        android:pathData="M40,31 A5,5 0 0 1 45,36 V72 A5,5 0 0 1 35,72 V36 A5,5 0 0 1 40,31 Z M54,31 H57 A5,5 0 0 1 57,41 H54 A5,5 0 0 1 54,31 Z M68,31 A4,5 0 0 1 68,41 A4,5 0 0 1 68,31 Z M54,47 H55 A5,5 0 0 1 55,57 H54 A5,5 0 0 1 54,47 Z M68,47 A5,5 0 0 1 68,57 A5,5 0 0 1 68,47 Z" />
 </vector>

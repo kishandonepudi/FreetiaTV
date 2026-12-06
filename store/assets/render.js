@@ -10,11 +10,10 @@ fs.mkdirSync(out, { recursive: true });
 const FONTS = ['Roboto_700Bold.ttf', 'Roboto_400Regular.ttf'].map((f) => path.join(__dirname, 'node_modules/@expo-google-fonts/roboto', f));
 
 const BLUE = '#4C8DFF', VIOLET = '#8B5CF6', INK = '#0B0E14', MUTED = '#9AA3B2';
-const F_BODY = 'M43,33 H67 A5,5 0 0 1 67,43 H48 V70 A5,5 0 0 1 38,70 V38 A5,5 0 0 1 43,33 Z';
-const F_PLAY = 'M53,48.5 Q52,48 52,49.2 V65.8 Q52,67 53,66.5 L69,58.6 Q70.5,57.5 69,56.4 Z';
+const GUIDE_F = 'M40,31 A5,5 0 0 1 45,36 V72 A5,5 0 0 1 35,72 V36 A5,5 0 0 1 40,31 Z M54,31 H57 A5,5 0 0 1 57,41 H54 A5,5 0 0 1 54,31 Z M68,31 A4,5 0 0 1 68,41 A4,5 0 0 1 68,31 Z M54,47 H55 A5,5 0 0 1 55,57 H54 A5,5 0 0 1 54,47 Z M68,47 A5,5 0 0 1 68,57 A5,5 0 0 1 68,47 Z';
 const SQUIRCLE = 'M28,0 H80 A28,28 0 0 1 108,28 V80 A28,28 0 0 1 80,108 H28 A28,28 0 0 1 0,80 V28 A28,28 0 0 1 28,0 Z';
 
-const glyph = `<path fill="#FFFFFF" d="${F_BODY}"/><path fill="#FFFFFF" d="${F_PLAY}"/>`;
+const glyph = `<path fill="#FFFFFF" d="${GUIDE_F}"/>`;
 // ic_brand_mark: squircle tile, glyph scaled 1.35 about (54,54).
 const tile = (id) => `<path fill="url(#${id})" d="${SQUIRCLE}"/>
   <g transform="translate(54 54) scale(1.35) translate(-54 -54)">${glyph}</g>`;
@@ -81,12 +80,12 @@ render(path.join(out, 'icon-114.png'), 114, 114, icon(114));
 
 // TV banner 1280x720: gradient, glyph and wordmark (Play TV banner and Amazon Fire TV app icon).
 {
-  const s = 6.4; // glyph bounds x38-72, y33-75 on the 108 grid
-  const gx = 150 - 38 * s, gy = 360 - 54 * s;
+  const s = 6.4; // glyph bounds x35-73, y31-77 on the 108 grid
+  const gx = 150 - 35 * s, gy = 360 - 54 * s;
   render(path.join(out, 'tv-banner-1280x720.png'), 1280, 720,
     `<defs>${diag('g', 1280, 720)}</defs><rect width="1280" height="720" fill="url(#g)"/>
      <g transform="translate(${gx} ${gy}) scale(${s})">${glyph}</g>
-     ${wordmark(150 + 34 * s + 0.4 * 34 * s, 360, 150)}`);
+     ${wordmark(150 + 38 * s + 0.4 * 38 * s, 360, 150)}`);
 }
 
 // Fire TV background 1920x1080: ambient only. Amazon draws its own UI and the app icon over it, and a faded tile would recolour the glyph (BRAND_KIT §2.2).

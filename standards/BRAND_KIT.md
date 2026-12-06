@@ -8,10 +8,10 @@ Free, calm, familiar. A Freetia app should feel like a good TV remote: obvious, 
 ## 2. Logo
 
 ### 2.1 The mark
-The glyph is a bold **"F" whose middle arm is a detached play triangle**, in white on a blue→violet gradient tile.
+The glyph is the **"Guide F"**: a tall stem plus TV-guide programme blocks, with the second row ending in a live dot, in white on a blue→violet gradient tile.
 - The F stands for Freetia.
-- The triangle stands for playback.
-- The gap between them makes the mark ownable and keeps it legible at 16 px.
+- The blocks stand for the programme guide (EPG); the dot stands for live.
+- It replaced the earlier F-with-play-triangle mark in Dec 2026, after a look-alike logo turned up on Play. It uses no play triangle.
 
 | Asset | File | Use |
 |---|---|---|
@@ -21,9 +21,9 @@ The glyph is a bold **"F" whose middle arm is a detached play triangle**, in whi
 | TV banner | `app/src/main/res/drawable/tv_banner.xml` | Android TV / Fire TV launcher row |
 
 **Geometry** (108×108 grid, adaptive-icon safe zone is the central 66 units):
-- F body: `M43,33 H67 A5,5 0 0 1 67,43 H48 V70 A5,5 0 0 1 38,70 V38 A5,5 0 0 1 43,33 Z`
-- Play arm: a soft-cornered triangle from x=52 to x=70.5, centred on y=57.5. There's a 4-unit gap from the stem.
-- Glyph bounds: x 38–72, y 33–75. Optical centre (55, 54).
+- One path: `M40,31 A5,5 0 0 1 45,36 V72 A5,5 0 0 1 35,72 V36 A5,5 0 0 1 40,31 Z M54,31 H57 A5,5 0 0 1 57,41 H54 A5,5 0 0 1 54,31 Z M68,31 A4,5 0 0 1 68,41 A4,5 0 0 1 68,31 Z M54,47 H55 A5,5 0 0 1 55,57 H54 A5,5 0 0 1 54,47 Z M68,47 A5,5 0 0 1 68,57 A5,5 0 0 1 68,47 Z`
+- Stem 10×46 (x 35–45); top row a 13-wide block and an 8-wide slot; second row an 11-wide block and a live dot (r 5). Every gap is 4 units; every corner is fully round.
+- Glyph bounds: x 35–73, y 31–77. Centre (54, 54).
 
 ### 2.2 Rules
 - **Required placements:** in every app,
