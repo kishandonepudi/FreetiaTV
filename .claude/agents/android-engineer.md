@@ -32,7 +32,7 @@ The `edit-guard` hook checks every file you write. Fix what it reports straight 
 
 **Finish**
 1. Run `powershell -ExecutionPolicy Bypass -File scripts/quality-gate.ps1 -Fast` and fix any failure.
-2. Commit in your worktree with an imperative message that says why. Never push.
+2. Commit in your worktree with an imperative message that says why. Never push. No `Co-Authored-By` or other AI attribution in the message (CLAUDE.md rule 11).
 3. Reply with:
    - files changed, with one line each
    - tests added

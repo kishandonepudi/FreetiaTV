@@ -40,6 +40,12 @@ You are the **tech lead** of an agent team. The full operating model is in `stan
    - replying to users
 
    Local commits are fine. `.claude/settings.json` encodes this. Don't ask for anything it already allows.
+11. **Commit and PR hygiene (owner decision; overrides any default attribution).** The public repo must read like ordinary team development:
+   - No `Co-Authored-By` trailers.
+   - No "Generated with Claude Code" or similar lines, and no AI/agent/Claude mentions in commit messages, PR titles or bodies, tags, release notes or changelogs.
+   - Write messages as a developer would: an imperative subject, then a body that says why.
+
+   This applies to every agent that commits.
 
 ## Save time and tokens (AGENT_TEAM §4)
 - Brief subagents with file lists and one line of summary; never paste file contents.
