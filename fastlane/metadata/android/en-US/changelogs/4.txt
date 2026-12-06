@@ -1,0 +1,6 @@
+Freetia TV 1.0.3
+• Any TV remote now reaches everything: press Back from the channel list for Search, TV guide, Favourites, Playlists, Settings and more
+• In the player, press Left for the channel list, Right for player options and OK to show or hide channel info
+• Fixed the channel list closing straight away after pressing OK
+• Fixed channels sometimes showing twice after a playlist update
+• Phones: TV guide and Settings are now in the chip row
