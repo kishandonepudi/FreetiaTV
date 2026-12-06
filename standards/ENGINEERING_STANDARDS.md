@@ -58,7 +58,7 @@ The target floor is the **Fire TV Stick Lite: 1 GB RAM, an app heap of about 192
 - Add one only when it removes real complexity. Record why in the PR.
 - Pin exact versions and use nothing older than one stable release behind. No dynamic `+` versions.
 - No analytics, ads, crash-reporting or tracking SDKs, ever.
-- Licences must be Apache-2.0-compatible.
+- Licences must be Apache-2.0-compatible. **One exception (owner decision, 6 Dec 2026):** `com.google.android.play:app-update-ktx` (Play Core SDK terms), only as `storeImplementation`, for in-app updates (AGENT_TEAM §7 R5). It talks only to the on-device Play Store and collects no data. `foss` must never depend on it.
 
 ## 7. Git and PRs
 - Branch names: `feat/…`, `fix/…`, `chore/…`. Commits are imperative and say why.

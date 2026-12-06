@@ -1,6 +1,8 @@
 # Agent team and operating model
 
-Version 1.0 (6 Dec 2026). This file says who does what, what runs without asking, and how the team keeps time and tokens down. It applies to every Claude Code session on a Freetia repo.
+Version 1.1 (6 Dec 2026). This file says who does what, what runs without asking, how releases ship and how the team keeps time and tokens down. It's the team's bible: it applies to every Claude Code session and every agent on a Freetia repo.
+
+1.1 adds §7, the release policy (a plan and a branch for every version, the in-app version stamp and store updates), and §8, the token protocol every agent follows.
 
 ## 1. Org chart
 The **main session is the tech lead**. It plans, implements small changes itself, delegates the rest and talks to the owner. Every other role is a subagent in `.claude/agents/`.
@@ -74,3 +76,45 @@ Everything else is reviewed once per release batch by `/release-gate`.
 
 ## 6. Changing this model
 This file is a standard (see README). Edit it and bump the version in the same change. A change to an autonomy level needs the owner's explicit approval in the conversation.
+
+## 7. Release policy (owner decision, 6 Dec 2026)
+Every tester or store release follows all of these. `/tester-release` and `release-manager` do the work.
+
+| # | Rule | Detail |
+|---|---|---|
+| R1 | **Version scheme** | `versionName` is MAJOR.MINOR.PATCH and `versionCode` is the build number: +1 every release, never reused. The release is named `v<versionName>-b<versionCode>`, e.g. `v1.0.4-b5`. |
+| R2 | **Release plan for every version** | `plan/releases/v<name>-b<code>.md`, copied from `plan/releases/TEMPLATE.md`. It holds the scope (commits), risk, test plan, rollout, rollback and post-release checks. It's written before the build and updated with the results after it. |
+| R3 | **One branch per release** | `release/v<name>-b<code>` is cut from `main`. The version bump, changelog and plan are committed there, and the AAB is built from it. After the owner confirms the upload: tag `v<name>` on the branch, push the branch and tag, then fast-forward `main`. Hotfixes branch from the release branch and get a new build number. |
+| R4 | **Visible build number** | Every screen except full-screen video shows a faint `v<name> (<code>)` in the bottom-right corner (`ui/components/VersionStamp.kt`, BRAND_KIT §7). Support asks users to read it out (SUPPORT_PLAYBOOK §4). |
+| R5 | **Store updates reach devices** | The store flavor checks Google Play's in-app update API when the app opens or resumes, and every 30 min while it's open. When a newer build is live, it shows an "Update available" dialog (`ui/system/AppUpdateHost.kt`). **Update now** runs Play's immediate update, which installs and restarts the app; if Play allows only a flexible update, it downloads in the background, then an "Update ready" dialog asks before **Restart now** installs it. **Later** snoozes that version until the next app start. Both dialogs wait during full-screen video and appear as soon as the viewer leaves the player, so pressing OK for the overlay can never start an update by accident. Devices with Play auto-update on also update by themselves. |
+| R6 | **What updates can't do** | Play doesn't let an app install itself silently, so the dialog plus Play auto-update is the most that's allowed. The dialog appears only once Play serves the new build to that device: after review, and to testers on the track. Fire TV (Amazon) and foss builds skip the check, because Amazon updates through its own Appstore. |
+| R7 | **Rollout** | Closed testing - Alpha first. Promote only after 48 h with no crash or ANR regressions in Android vitals and no T3/T6 support items for the new build. |
+
+## 8. Token protocol (every agent, every message)
+Each agent's definition carries these rules, so no agent has to read this file to follow them.
+1. **Read narrow.**
+   - Start from `git diff <base> -- <file>`, then read only around the hunks.
+   - Read standards by section, never whole.
+   - Never read a file just to quote it back.
+2. **Search before reading.** Use Grep with a tight pattern and `head_limit`, then Read with `offset`/`limit`.
+3. **Pixels last.**
+   - Work from text: focus reports, UI dumps, logs.
+   - Screenshots are 960×540 by default; open only the ones that decide a verdict, and no more than 3.
+4. **Brief tight** (from the tech lead to agents):
+   - the goal in one line
+   - the file list
+   - the base commit
+   - the exact reply shape
+
+   No pasted code, diffs or standards; the agent reads them itself.
+5. **Reply tight** (from agents back to the tech lead):
+   - use the agent's fixed reply shape, with no preamble and no restating the brief
+   - one line per finding, as `file:line — problem — fix`
+   - PASS replies have no findings section
+6. **Don't repeat work.**
+   - One agent per job.
+   - Batch independent agents in one message.
+   - Continue a finished agent with SendMessage rather than starting a new one.
+   - Never re-run a check whose inputs haven't changed.
+7. **Deterministic first.** If a script, hook or grep can answer the question (change-scope, quality-gate, edit-guard, tv-smoke), use it instead of an LLM call.
+8. **Right-size the model.** Use the model column in §1. Never raise a model for convenience.

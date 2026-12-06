@@ -127,6 +127,9 @@ dependencies {
     implementation("io.coil-kt:coil-compose:2.7.0")
     // QR encoder only (Apache-2.0); no camera or ML dependencies.
     implementation("com.google.zxing:core:3.5.3")
+    // Play in-app updates for the store flavor only (ENGINEERING_STANDARDS §6 exception). It talks only to the Play Store
+    // app on the device and collects nothing. The foss build stays free of proprietary libraries.
+    add("storeImplementation", "com.google.android.play:app-update-ktx:2.1.0")
 
     testImplementation("junit:junit:4.13.2")
     // android.jar stubs org.json in unit tests; backup tests need the real implementation.

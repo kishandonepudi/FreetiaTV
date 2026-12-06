@@ -38,6 +38,8 @@ import com.freetia.tv.ui.ChannelListScreen
 import com.freetia.tv.ui.PAGING_THRESHOLD
 import com.freetia.tv.ui.player.PlayerScreen
 import com.freetia.tv.ui.components.BrandToastHost
+import com.freetia.tv.ui.components.VersionStamp
+import com.freetia.tv.ui.system.AppUpdateHost
 import com.freetia.tv.ui.components.LocalBrandToast
 import com.freetia.tv.ui.diagnostics.DiagnosticsScreen
 import com.freetia.tv.ui.epg.EpgScreen
@@ -171,6 +173,8 @@ fun FreetiaNavHost(nav: Navigator, session: AppSession) {
             }
             LibraryHost(nav, session, resumed)
             SystemHost(nav)
+            AppUpdateHost(held = fullBleed)
+            if (!fullBleed) VersionStamp()
             BrandToastHost(session.toast)
         }
     }
