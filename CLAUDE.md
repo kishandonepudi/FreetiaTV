@@ -23,7 +23,18 @@ You are the **tech lead** of an agent team. The full operating model is in `stan
 5. **Releases:** `/release-gate` runs only the reviewers `scripts/change-scope.js` selects, and only on what changed since the last gate. The `apk-gate` hook blocks release and bundle builds without a matching checkpoint. Don't work around it.
 6. **Brand:** every Freetia app shows `ic_brand_mark` plus the launcher and banner assets in the BRAND_KIT §2.2 placements. Never name channel providers in UI or store copy.
 7. **Store flavor:** never add a default playlist URL to `store`. Never upload `foss` builds to Play or Amazon. No analytics, ads or tracking SDKs, ever.
-8. **Outward actions need the owner's yes, every time:**
+8. **Release policy** (AGENT_TEAM §7):
+   - every version gets a plan (`plan/releases/v<name>-b<code>.md`) and its own branch (`release/v<name>-b<code>`)
+   - every screen except full-screen video shows a faint `v<name> (<code>)` stamp in the bottom-right corner
+   - the store build shows "Update available" as soon as Play serves a newer build, then runs Play's in-app update
+
+   Never remove any of these.
+9. **Token protocol** (AGENT_TEAM §8), for you and every agent:
+   - read narrow and work from text before pixels
+   - briefs carry the goal, the file list, the base commit and the reply shape
+   - replies carry the fixed shape and nothing else
+   - deterministic scripts beat LLM reasoning
+10. **Outward actions need the owner's yes, every time:**
    - push, tag or PR
    - Play/Amazon upload or rollout
    - replying to users

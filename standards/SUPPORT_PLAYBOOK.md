@@ -48,7 +48,7 @@ Version 1.0 (6 Dec 2026). Used by the `support-triage` agent and the `/support` 
 
 ## 4. What to collect for T3/T4 (ask only for what's missing)
 - device model and Android/Fire OS version
-- app version: Settings, then About
+- app version and build: the faint `v1.0.4 (5)` in the bottom-right corner of any screen (or Settings, then About). Also ask whether "Update available" appeared, and whether they updated
 - what they pressed, what they expected and what happened
 - Settings, then Diagnostics shared by the user (it holds no links)
 

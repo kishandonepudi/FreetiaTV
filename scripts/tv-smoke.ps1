@@ -11,6 +11,7 @@
   Key names: UP DOWN LEFT RIGHT CENTER BACK MENU HOME PLAY CHUP CHDN INFO GUIDE 0-9; "KEY*n" repeats;
   "TEXT=<url>" types into the focused field (URL-safe characters only), e.g. the QA test playlist in
   .claude/agents/tv-qa-tester.md. Test playlists are for foss debug builds only, never the store flavor.
+  Screenshots are saved at 960x540 (the dp canvas) to save image tokens; pass -FullRes for pixel-level checks.
   Output: build/tv-smoke/report.txt (+ step-NN.png). Exit 1 if focus was lost or the app died.
 #>
 param(
@@ -19,6 +20,7 @@ param(
     [switch]$NoInstall,
     [string]$Shots = '',
     [switch]$Mem,
+    [switch]$FullRes,
     [int]$DelayMs = 900
 )
 
@@ -92,6 +94,17 @@ function Shoot([string]$name) {
     $png = Join-Path $out "$name.png"
     Adb shell screencap -p /sdcard/s.png | Out-Null
     Adb pull /sdcard/s.png $png | Out-Null
+    if (-not $FullRes -and (Test-Path $png)) {
+        # Scale down to the 960x540 dp TV canvas. Layout is judged at that scale, and the image costs ~4x fewer tokens.
+        Add-Type -AssemblyName System.Drawing
+        $src = [System.Drawing.Image]::FromFile($png)
+        $small = New-Object System.Drawing.Bitmap 960, 540
+        $g = [System.Drawing.Graphics]::FromImage($small)
+        $g.InterpolationMode = [System.Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.DrawImage($src, 0, 0, 960, 540)
+        $src.Dispose(); $g.Dispose()
+        $small.Save($png); $small.Dispose()
+    }
     Say "  screenshot: $png"
 }
 

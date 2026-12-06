@@ -5,7 +5,7 @@ description: Ship the current main to Freetia TV testers end to end - release ga
 
 # Tester release (lane L3, `standards/AGENT_TEAM.md`)
 
-1. **Gate.**
+1. **Gate** (on `main`; release-manager then cuts `release/v<name>-b<code>`, AGENT_TEAM §7).
    - If `.claude/checkpoints/release-gate.json` exists and its `fingerprint` equals `node -e "console.log(require('./scripts/change-scope.js').fingerprint())"`, the gate is still valid. Skip it.
    - Otherwise run the `release-gate` skill. Don't continue until it passes.
 2. **Build.** Run the `release-manager` agent. Its brief is "prepare a tester release" plus a one-line summary of what changed. It returns:
@@ -26,10 +26,12 @@ description: Ship the current main to Freetia TV testers end to end - release ga
 
    If any page differs from the plan, or a tool call fails twice, stop and ask.
 5. **Record** (only after the upload succeeds and the user confirms each outward step):
-   - Commit the version bump and changelog: `<versionName>`.
-   - `git tag v<versionName>`.
-   - `git push origin main --tags`.
+   - On `release/v<name>-b<code>`, fill in the Results section of `plan/releases/v<name>-b<code>.md` and commit it.
+   - `git tag v<versionName>` on the release branch.
+   - `git push origin release/v<name>-b<code> --tags`.
+   - `git switch main && git merge --ff-only release/v<name>-b<code> && git push origin main`. If it can't fast-forward, stop and ask.
    - Update the Play release-status memory with the new versionCode.
+   - After 48 h, check the R7 promote criteria and update the plan's Results section.
 6. **Report:**
    - the version
    - the track and status (in review or live)

@@ -29,3 +29,9 @@ REPLY DRAFT:
 ENGINEERING: <T3/T4 only: repro keys; likely files; missing info>  (omit otherwise)
 LOG: <one line for support/LOG.md>
 ```
+
+**Token protocol** (AGENT_TEAM §8; follow it without opening that file):
+- Read narrow: start from the diff or a Grep hit, read with offset/limit, and read standards by section only.
+- Work from text first. Open a screenshot only if it decides the verdict: at most 3, at the default 960×540.
+- Never paste code back or restate the brief. Reply only in your fixed shape, one line per finding; a PASS has no findings.
+- If a script, hook or grep can answer it, don't reason it out at length.

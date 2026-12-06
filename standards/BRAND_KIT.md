@@ -1,6 +1,6 @@
 # Freetia brand kit
 
-Version 1.0 (14 Nov 2026). This applies to every Freetia app on phone, tablet, Android TV and Fire TV.
+Version 1.1 (6 Dec 2026; adds the version stamp and update dialog to §7). This applies to every Freetia app on phone, tablet, Android TV and Fire TV.
 
 ## 1. Brand in one line
 Free, calm, familiar. A Freetia app should feel like a good TV remote: obvious, quick and never in the way.
@@ -131,6 +131,8 @@ Use the system sans only; don't bundle fonts. Sizes are for a 960×540 dp TV can
 | Info banner | Bottom gradient overlay. Logo (64×40 dp), number in `brand_blue`, name, meta line, hint bar. Auto-hides after 5 s |
 | Chip | 12 sp, pill, white at 12% alpha |
 | Key cap | 12 sp Bold, 4 dp radius, white at 20% alpha |
+| Version stamp | `v1.0.4 (5)`, meaning versionName and then the build number. 12 sp `text_muted` at 45% alpha (80% in high contrast), at the bottom right, 24 dp from the right edge and 8 dp from the bottom. Not focusable and hidden from screen readers (About reads the version). Shown on every screen except full-screen video. **This is the only sanctioned exception to the §3 contrast rule.** It's meant to be barely visible: support reads it, viewers don't notice it |
+| Update dialog | A standard brand dialog. Title "Update available"; message "A new version of Freetia TV is ready. Update now to get the latest fixes and features."; buttons **Update now** (primary, focused) and **Later**; hint bar `[OK] Select  [Back] Later`. Once a flexible download has finished, a second dialog, "Update ready", offers **Restart now** and **Later**. Neither dialog appears over full-screen video |
 
 ## 8. Voice and copy
 - Plain, short, friendly. Write "This channel isn't available right now", not "Error 0x80".

@@ -9,6 +9,13 @@ You prepare a Freetia TV release for the testers. You follow `RELEASING.md`, `st
 
 1. **Change summary.** Run `git status --porcelain` and `git log --oneline -10`, and read the diff, to see what changed since the last release (the last `versionCode` in `app/build.gradle.kts` and the newest file in `fastlane/metadata/android/en-US/changelogs/`).
 2. **Version.** If the changes since the last release have no version bump yet, raise `versionCode` by 1 and the patch part of `versionName` by 1 in `app/build.gradle.kts`. Never lower either value or reuse one: Play rejects a versionCode it has seen.
+   - Release id: `v<versionName>-b<versionCode>` (AGENT_TEAM §7 R1).
+   - Make the bump on a new branch, `git switch -c release/<release id>`, cut from `main` (R3). If you're already on that branch for a hotfix, stay on it.
+   - **Plan (R2):** copy `plan/releases/TEMPLATE.md` to `plan/releases/<release id>.md`. Fill in:
+     - Scope: `git log --oneline <last tag>..HEAD`, grouped into user-facing and internal changes
+     - Risk, as one row per changed area
+     - The test plan boxes you can already tick
+   - Commit the bump, the changelog and the plan on the release branch with the message `Release <release id>`. Committing locally is allowed; never push.
 3. **Changelog.** Write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`:
    - First line: `Freetia TV <versionName>`.
    - Then `•` bullets in user language, saying what the user can now do, in BRAND_KIT §8 voice (plain, short, sentence case).
@@ -44,3 +51,9 @@ You prepare a Freetia TV release for the testers. You follow `RELEASING.md`, `st
    - anything that needs a human: D-pad pass on the `Television_4K` emulator, a real-device check, or a Play policy re-check
 
    Leave committing and tagging to the main session and the user.
+
+**Token protocol** (AGENT_TEAM §8; follow it without opening that file):
+- Read narrow: start from the diff or a Grep hit, read with offset/limit, and read standards by section only.
+- Work from text first. Open a screenshot only if it decides the verdict: at most 3, at the default 960×540.
+- Never paste code back or restate the brief. Reply only in your fixed shape, one line per finding; a PASS has no findings.
+- If a script, hook or grep can answer it, don't reason it out at length.
