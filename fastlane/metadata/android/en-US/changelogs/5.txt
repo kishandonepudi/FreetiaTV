@@ -1,0 +1,4 @@
+Freetia TV 1.0.4
+• See which version you have: a faint version number now sits in the bottom-right corner of every screen except full-screen video
+• Play Store installs now show "Update available" when a newer version is out, and update inside the app
+• Background downloads finish with "Update ready - Restart now"
