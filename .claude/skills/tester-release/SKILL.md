@@ -5,6 +5,13 @@ description: Ship the current main to Freetia TV testers end to end - release ga
 
 # Tester release (lane L3, `standards/AGENT_TEAM.md`)
 
+0. **Cleanup (R8).** Run `powershell -ExecutionPolicy Bypass -File scripts/cleanup.ps1` and report the "Freed … MB" line. It removes:
+   - Claude scratch and temp files untouched for 8 hours
+   - session transcripts older than 7 days
+   - smoke and build logs
+   - `dist/` artifacts older than the last 2 versions
+
+   It never touches memory, Gradle caches, signing files or git. Don't run it while a smoke or QA run is in progress.
 1. **Gate** (on `main`; release-manager then cuts `release/v<name>-b<code>`, AGENT_TEAM §7).
    - If `.claude/checkpoints/release-gate.json` exists and its `fingerprint` equals `node -e "console.log(require('./scripts/change-scope.js').fingerprint())"`, the gate is still valid. Skip it.
    - Otherwise run the `release-gate` skill. Don't continue until it passes.
