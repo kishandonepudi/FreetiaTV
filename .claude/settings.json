@@ -83,7 +83,12 @@
       "PowerShell(gh:*)",
       "mcp__claude-in-chrome__file_upload",
       "Write(.claude/checkpoints/**)",
-      "Edit(.claude/checkpoints/**)"
+      "Edit(.claude/checkpoints/**)",
+      "Edit(.claude/hooks/**)", "Write(.claude/hooks/**)",
+      "Edit(.claude/settings.json)", "Write(.claude/settings.json)",
+      "Edit(.claude/skills/release-gate/**)", "Write(.claude/skills/release-gate/**)",
+      "Edit(.claude/agents/**)", "Write(.claude/agents/**)",
+      "Edit(scripts/**)", "Write(scripts/**)"
     ],
     "deny": [
       "Read(./keystore.properties)",

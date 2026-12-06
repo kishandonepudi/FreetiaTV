@@ -25,7 +25,7 @@ Opus goes only where a miss is expensive (security). Pattern-matching work runs 
 |---|---|---|
 | **Auto** (no prompt) | read, search, edit project files; debug/test/lint Gradle tasks; the quality gate and smoke scripts; `adb`/emulator; local git (status, diff, log, add, commit, branch, switch, stash); web search and docs | `.claude/settings.json` `allow` |
 | **Gated** (auto once the gate passes) | release/bundle Gradle tasks | `.claude/hooks/apk-gate.js` |
-| **Confirm** (owner says yes each time) | `git push`, `git tag`, `gh pr create/merge`, `gh release`, uploading to Play/Amazon, rolling out, replying publicly to a user, changing a standard's rule | `ask` rules + this table |
+| **Confirm** (owner says yes each time) | `git push`, `git tag`, `gh pr create/merge`, `gh release`, uploading to Play/Amazon, rolling out, replying publicly to a user, changing a standard's rule; editing the gate machinery (`.claude/hooks`, `.claude/settings.json`, `.claude/skills/release-gate`, `.claude/agents`, `scripts/`) or writing a gate checkpoint | `ask` rules + this table |
 | **Never** | force-push, `reset --hard` on shared branches, reading or printing keystores/signing passwords, adding a default playlist to `store`, analytics/ads SDKs, dismissing a reviewer finding without the owner | `deny` rules, hooks, gate |
 
 ## 3. Lanes: route every request to the cheapest lane that is safe
