@@ -96,9 +96,12 @@ function check(command) {
     const base = gate.base === undefined ? null : gate.base;
     const problem = scope.baseProblem(base);
     if (problem) deny(`Release gate checkpoint is not trustworthy: ${problem}. Rerun /release-gate.`);
-    const { reviewers } = scope.classify(scope.changedFiles(base), base);
+    const { reviewers, tvQa } = scope.classify(scope.changedFiles(base), base);
     const missing = Object.keys(reviewers).filter((r) => reviewers[r].length > 0 && reviews[r] !== 'PASS');
     if (missing.length) deny(`Release gate skipped required reviewer(s): ${missing.join(', ')}. Rerun /release-gate.`);
+    if (tvQa && !/^PASS\b/.test(String(gate.c12 || ''))) {
+      deny('Release gate has UI changes but no C12 D-pad PASS from tv-qa-tester. Rerun /release-gate.');
+    }
     process.exit(0);
   }
 
