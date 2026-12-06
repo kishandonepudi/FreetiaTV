@@ -10,6 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -42,7 +47,17 @@ fun aspectLabel(mode: AspectRatioMode): String = when (mode) {
     AspectRatioMode.RATIO_4_3 -> "4:3"
 }
 
-/** Side panel opened with the Menu key or "Player options" in the channel list. Back is handled by the caller. */
+/**
+ * Closes a player side panel on the arrow that points back towards the video. Bubbling (not preview), so a row
+ * that uses the arrow itself (choice and stepper rows change their value with Left/Right) keeps it.
+ */
+internal fun Modifier.closeOnKey(key: Key, onClose: () -> Unit): Modifier = onKeyEvent {
+    if (it.key != key) return@onKeyEvent false
+    if (it.type == KeyEventType.KeyDown) onClose()
+    true
+}
+
+/** Side panel opened with Right, the Menu key or "Player options" in the channel list. Back is handled by the caller. */
 @Composable
 fun PlayerMenu(
     model: PlayerMenuModel,
@@ -52,6 +67,7 @@ fun PlayerMenu(
     onLockQuality: (Boolean) -> Unit,
     onAspect: (AspectRatioMode) -> Unit,
     onSleepTimer: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
     /** Extra rows from other features (library: playlists, favourite, group, lock, adult mark). */
     extraRows: @Composable () -> Unit = {},
@@ -68,6 +84,7 @@ fun PlayerMenu(
             .background(brand.scrimStrong)
             // Taps on the panel's gaps and headings must not reach the player, where a tap closes the panel.
             .pointerInput(Unit) { detectTapGestures { } }
+            .closeOnKey(Key.DirectionLeft, onClose)
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
         Text("Player options", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = brand.textPrimary)
@@ -108,6 +125,6 @@ fun PlayerMenu(
             item { extraRows() }
         }
         Spacer(Modifier.height(8.dp))
-        HintBar("↑↓" to "Move", "OK" to "Select", "Back" to "Close")
+        HintBar("↑↓" to "Move", "OK" to "Select", "‹ ›" to "Change", "Back" to "Close")
     }
 }

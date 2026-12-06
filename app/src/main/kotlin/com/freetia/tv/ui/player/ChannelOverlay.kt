@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
@@ -29,13 +30,14 @@ import com.freetia.tv.ui.components.FocusSurface
 import com.freetia.tv.ui.components.rememberScreenInsets
 import com.freetia.tv.ui.theme.LocalBrand
 
-/** OK in the player (§2): the channel list over the video, scrolled to the playing channel. Back is handled by the caller. */
+/** Left in the player (§2): the channel list over the video, scrolled to the playing channel. Back is handled by the caller. */
 @Composable
 fun ChannelOverlay(
     channels: List<ChannelRef>,
     currentId: Long,
     onPick: (ChannelRef) -> Unit,
     onOptions: () -> Unit,
+    onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val brand = LocalBrand.current
@@ -55,6 +57,7 @@ fun ChannelOverlay(
             .background(brand.scrimStrong)
             // Taps on the panel's gaps and headings must not reach the player, where a tap closes the panel.
             .pointerInput(Unit) { detectTapGestures { } }
+            .closeOnKey(Key.DirectionRight, onClose)
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
         FocusPill("Player options", onOptions, modifier = Modifier.fillMaxWidth())
@@ -84,6 +87,6 @@ fun ChannelOverlay(
             }
         }
         Spacer(Modifier.height(8.dp))
-        HintBar("↑↓" to "Move", "OK" to "Watch", "Back" to "Close")
+        HintBar("↑↓" to "Move", "OK" to "Watch", "→" to "Close")
     }
 }

@@ -14,6 +14,11 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.activity.compose.BackHandler
+import androidx.compose.ui.focus.onFocusChanged
+import com.freetia.tv.core.util.DeviceDetector
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
@@ -158,13 +163,20 @@ fun ChannelListScreen(
     val actions = remember(nav) {
         listOf(
             "Search" to { nav.push(Route.Search) },
+            "TV guide" to { nav.push(Route.Epg) },
             "Favourites" to { nav.push(Route.Favourites) },
             "Recently watched" to { nav.push(Route.Recents) },
             "Groups" to { nav.push(Route.Groups) },
             "Playlists" to { showSwitcher = true },
             "+ Add playlist" to onAddPlaylist,
+            "Settings" to { nav.push(Route.Settings) },
         )
     }
+    // Most TV remotes have no Menu or colour keys, so on TV every action sits in a top bar that Back jumps to
+    // from the list. Before, they trailed the category rail, below every category, and Settings had no way in.
+    val isTv = remember { DeviceDetector.isTV(app) }
+    val topBarFirst = remember { FocusRequester() }
+    var topBarFocused by remember { mutableStateOf(false) }
 
     // TV overscan-safe insets; phones (< 720dp) have no overscan and use 16dp.
     val insets = com.freetia.tv.ui.components.rememberScreenInsets()
@@ -185,6 +197,12 @@ fun ChannelListScreen(
             }
     ) {
         val wide = maxWidth >= 720.dp
+        val topBar = wide && playlistsLoaded
+        // Rail and chips carry the actions only where the top bar doesn't.
+        val browseActions = if (topBar) emptyList() else actions
+        BackHandler(enabled = topBar && isTv && !topBarFocused) { runCatching { topBarFirst.requestFocus() } }
+        // The bar can leave composition while focused (a tablet rotated below 720dp) without reporting focus loss.
+        LaunchedEffect(topBar) { if (!topBar) topBarFocused = false }
         Column(Modifier.fillMaxSize()) {
             Header(
                 if (allView) null else playlist,
@@ -198,6 +216,10 @@ fun ChannelListScreen(
                     null
                 },
             )
+            if (topBar) {
+                Spacer(Modifier.height(8.dp))
+                TopActionBar(actions, topBarFirst, onFocusChange = { topBarFocused = it })
+            }
             if (!allView && playlist != null && !playlist.lastUpdateSuccess && totalCount > 0) {
                 Text("⚠ Update failed — showing saved channels", fontSize = 13.sp, color = brand.error)
             }
@@ -211,7 +233,7 @@ fun ChannelListScreen(
                     !playlistsLoaded -> Message("Loading…")
                     allView -> com.freetia.tv.ui.library.AllLockedIdsProvider {
                         PagedBrowser(
-                            playlistId = null, region = region, wide = wide, actions = actions,
+                            playlistId = null, region = region, wide = wide, actions = browseActions,
                             favouriteIds = favouriteIds, onPlay = onPlay, onFocusChannel = { focusedChannel = it },
                             onContext = { contextChannel = it },
                         )
@@ -222,25 +244,26 @@ fun ChannelListScreen(
                     )
                     totalCount == 0 -> EmptyState(emptyChannelsMessage(playlist), onAddPlaylist)
                     paged -> PagedBrowser(
-                        playlistId = playlist.id, region = region, wide = wide, actions = actions,
+                        playlistId = playlist.id, region = region, wide = wide, actions = browseActions,
                         favouriteIds = favouriteIds, onPlay = onPlay, onFocusChannel = { focusedChannel = it },
                         onContext = { contextChannel = it },
                     )
                     else -> ChannelBrowser(
                         shown, wide, selected, onSelect = { selected = it }, memory, focusChannelId, onPlay,
-                        actions, favouriteIds,
+                        browseActions, favouriteIds,
                         onFocusChannel = { focusedChannel = it },
                         onContext = { contextChannel = it },
                     )
                 }
             }
             Spacer(Modifier.height(12.dp))
+            val backHint = if (topBar && isTv) "Back" to "More options" else "Back ×2" to "Exit"
             when {
                 !playlistsLoaded -> HintBar("Back ×2" to "Exit")
-                noChannels -> HintBar("OK" to "Add playlist", "Back ×2" to "Exit")
+                topBarFocused -> HintBar("←→" to "Move", "OK" to "Open", "↓" to "Browse", "Back ×2" to "Exit")
+                noChannels -> HintBar("OK" to "Add playlist", backHint)
                 wide -> HintBar(
-                    "OK" to "Watch", "Hold OK" to "Actions", "←→" to "Categories", "↑↓" to "Browse",
-                    "Menu" to "Actions", "Back ×2" to "Exit",
+                    "OK" to "Watch", "Hold OK" to "Actions", "←→" to "Categories", "↑↓" to "Browse", backHint,
                 )
                 else -> HintBar("OK" to "Watch", "↑↓" to "Browse", "Hold" to "Actions", "Back ×2" to "Exit")
             }
@@ -568,7 +591,7 @@ internal fun CategoryChips(
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
     ) {
         items(categories, key = { it.first }) { (name, _) ->
-            CategoryChip(name, name == selected) { onSelect(name) }
+            CategoryChip(name, name == selected, onSelect = { onSelect(name) })
         }
         // Phones have no MENU key; these are their touch targets for the library screens and the form.
         itemsIndexed(actions, key = { i, _ -> -(i + 1) }) { _, (label, run) ->
@@ -577,8 +600,31 @@ internal fun CategoryChips(
     }
 }
 
+/** TV only: Search, guide, library, playlists and Settings in one row under the header (§5 hint bar names Back). */
 @Composable
-private fun CategoryChip(name: String, isSelected: Boolean, onSelect: () -> Unit) {
+private fun TopActionBar(
+    actions: List<Pair<String, () -> Unit>>,
+    first: FocusRequester,
+    onFocusChange: (Boolean) -> Unit,
+) {
+    // A plain scrolling Row, not a LazyRow: eight items are always composed, so [first] can always take focus.
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .onFocusChanged { onFocusChange(it.hasFocus) }
+            .focusGroup()
+            .horizontalScroll(rememberScrollState())
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        actions.forEachIndexed { i, (label, run) ->
+            CategoryChip(label, isSelected = false, onSelect = run, modifier = if (i == 0) Modifier.focusRequester(first) else Modifier)
+        }
+    }
+}
+
+@Composable
+private fun CategoryChip(name: String, isSelected: Boolean, onSelect: () -> Unit, modifier: Modifier = Modifier) {
     val brand = LocalBrand.current
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -593,7 +639,7 @@ private fun CategoryChip(name: String, isSelected: Boolean, onSelect: () -> Unit
             else -> brand.tintChip
         },
         border = if (focused) BorderStroke(brand.focusBorderWidth, Color.White) else null,
-        modifier = Modifier.graphicsLayer { scaleX = scale; scaleY = scale },
+        modifier = modifier.graphicsLayer { scaleX = scale; scaleY = scale },
     ) {
         Text(
             name, fontSize = 14.sp, maxLines = 1,

@@ -40,7 +40,7 @@ data class BannerInfo(
 )
 
 @Composable
-fun PlayerBanner(info: BannerInfo, modifier: Modifier = Modifier) {
+fun PlayerBanner(info: BannerInfo, modifier: Modifier = Modifier, canHide: Boolean = true) {
     val brand = LocalBrand.current
     val insets = rememberScreenInsets()
     val channel = info.channel
@@ -81,7 +81,12 @@ fun PlayerBanner(info: BannerInfo, modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        HintBar("↑↓" to "Channel", "0–9" to "Jump", "OK" to "Channels", "Menu" to "Options", "Back" to "Exit")
+        HintBar(
+            *listOfNotNull(
+                "↑↓" to "Channel", "←" to "Channels", "→" to "Options", ("OK" to "Hide").takeIf { canHide },
+                "0–9" to "Jump", "Back" to "Exit",
+            ).toTypedArray(),
+        )
     }
 }
 

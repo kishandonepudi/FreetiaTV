@@ -70,7 +70,8 @@ import kotlinx.coroutines.launch
 
 private const val TAG = "PlayerScreen"
 
-// CONTROLS is touch only: a remote never opens it, so TV keys keep their meaning (OK = channel list, Menu = options).
+// CONTROLS is touch only: a remote never opens it, so TV keys keep their meaning (Left = channel list,
+// Right or Menu = options, OK = info banner).
 private enum class Overlay { NONE, CONTROLS, CHANNELS, MENU }
 
 private const val CONTROLS_HIDE_MS = 4_000L
@@ -152,6 +153,8 @@ private fun PlayerContent(
     var captionsOn by remember { mutableStateOf(false) }
     var audioPref by remember { mutableStateOf("") }
     var backLong by remember { mutableStateOf(false) }
+    // The arrow whose press started over the video; read only in key callbacks, so it never recomposes.
+    var armedKey by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(player.isPlaying) }
     // Bumped by every tap on the controls, so they stay up while the user is using them.
     var controlsTick by remember { mutableIntStateOf(0) }
@@ -339,7 +342,11 @@ private fun PlayerContent(
         delay(osdDelayMs.toLong())
         onChannelChange(target)
     }
-    LaunchedEffect(overlay) { if (overlay == Overlay.NONE) runCatching { focus.requestFocus() } }
+    LaunchedEffect(overlay) {
+        // A press that started over the video but released inside a panel must not open one later.
+        armedKey = 0
+        if (overlay == Overlay.NONE) runCatching { focus.requestFocus() }
+    }
 
     BackHandler(enabled = overlay != Overlay.NONE) { overlay = Overlay.NONE }
 
@@ -402,12 +409,31 @@ private fun PlayerContent(
                 if (code == AndroidKeyEvent.KEYCODE_BACK) {
                     return@onKeyEvent handleBack(event.type, event.nativeKeyEvent.repeatCount)
                 }
+                // Panels open from the side they slide in from (Left = channels; Right = options, as most TV
+                // remotes have no Menu key) on the release of a press that started here. Opening on KeyDown let the
+                // rest of the press reach the panel: OK's KeyUp clicked the focused row and closed the list at once,
+                // and a held Right kept cycling the options panel's first row. An arrow that just closed a panel
+                // releases here unarmed, so it can't reopen the other one.
+                if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT || code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) {
+                    when (event.type) {
+                        KeyEventType.KeyDown -> if (event.nativeKeyEvent.repeatCount == 0) armedKey = code
+                        KeyEventType.KeyUp -> if (armedKey == code) {
+                            armedKey = 0
+                            overlay = if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT) Overlay.CHANNELS else Overlay.MENU
+                        }
+                    }
+                    return@onKeyEvent true
+                }
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (code) {
                     AndroidKeyEvent.KEYCODE_DPAD_UP, AndroidKeyEvent.KEYCODE_CHANNEL_UP -> { step(+1); true }
                     AndroidKeyEvent.KEYCODE_DPAD_DOWN, AndroidKeyEvent.KEYCODE_CHANNEL_DOWN -> { step(-1); true }
-                    AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER -> { overlay = Overlay.CHANNELS; true }
                     AndroidKeyEvent.KEYCODE_MENU -> { overlay = Overlay.MENU; true }
+                    AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER,
+                    AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        if (event.nativeKeyEvent.repeatCount == 0) bannerTick = if (bannerTick > 0) 0 else 1
+                        true
+                    }
                     AndroidKeyEvent.KEYCODE_INFO -> { bannerTick++; true }
                     AndroidKeyEvent.KEYCODE_PROG_RED -> colorKey(ColorButton.RED, colorButtons) { nav.openTopLevel(it) }
                     AndroidKeyEvent.KEYCODE_PROG_GREEN -> colorKey(ColorButton.GREEN, colorButtons) { nav.openTopLevel(it) }
@@ -491,6 +517,8 @@ private fun PlayerContent(
                     buffer = bufferLabel(bufferedSeconds, buffering),
                 ),
                 Modifier.align(Alignment.BottomCenter),
+                // While buffering the banner stays up whatever OK does, so it doesn't offer to hide it.
+                canHide = !buffering,
             )
         }
 
@@ -558,6 +586,7 @@ private fun PlayerContent(
                     if (picked.id != channel.id) onChannelChange(picked)
                 },
                 onOptions = { overlay = Overlay.MENU },
+                onClose = { overlay = Overlay.NONE },
                 modifier = Modifier.align(Alignment.CenterStart),
             )
             Overlay.MENU -> {
@@ -601,6 +630,7 @@ private fun PlayerContent(
                         overlay = Overlay.NONE
                         nav.push(Route.SleepTimer)
                     },
+                    onClose = { overlay = Overlay.NONE },
                     modifier = Modifier.align(Alignment.CenterEnd),
                     extraRows = { PlayerLibraryRows(channel, onClose = { overlay = Overlay.NONE }) },
                 )

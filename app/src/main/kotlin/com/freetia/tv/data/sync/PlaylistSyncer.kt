@@ -12,6 +12,9 @@ import com.freetia.tv.data.secure.PlaylistUrlStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.util.concurrent.ConcurrentHashMap
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.FilterInputStream
@@ -33,18 +36,33 @@ class PlaylistSyncer(
     private val syncDao = db.playlistSyncDao()
     private val playlistDao = db.playlistDao()
 
+    // One sync per playlist at a time. Startup, the refresh worker, Add playlist and the manual refresh buttons all
+    // launch syncs independently; two overlapping runs both diffed against the same old rows and both inserted
+    // every new channel, so the list showed each channel twice until the next refresh removed the copies.
+    private val locks = ConcurrentHashMap<Long, Mutex>()
+
     suspend fun sync(playlist: PlaylistEntity, force: Boolean = false): SyncResult = withContext(Dispatchers.IO) {
+        locks.computeIfAbsent(playlist.id) { Mutex() }.withLock {
+            // Re-read under the lock: the caller's copy may predate a sync (or a link edit) that finished while this
+            // one waited, and the skip policy must see the latest update time. A forced sync still runs: it may be
+            // the one carrying a just-edited link.
+            val current = playlistDao.getById(playlist.id) ?: return@withLock SyncResult.Skipped("Playlist removed")
+            syncLocked(current, force)
+        }
+    }
+
+    private suspend fun syncLocked(playlist: PlaylistEntity, force: Boolean): SyncResult {
         val now = System.currentTimeMillis()
         if (SyncPolicy.shouldSkip(force, playlist.lastUpdateSuccess, playlist.lastUpdateTime, now)) {
-            return@withContext SyncResult.Skipped("Updated ${(now - playlist.lastUpdateTime) / 60_000} min ago")
+            return SyncResult.Skipped("Updated ${(now - playlist.lastUpdateTime) / 60_000} min ago")
         }
         val url = urls.get(playlist.sourceUrl)
         if (url == null) {
             playlistDao.markUpdateFailure(playlist.id, "Playlist link missing. Edit the playlist and add it again.")
             SyncEvents.emit(SyncEvent.Failed(playlist.id, playlist.name))
-            return@withContext SyncResult.Failed("Playlist link missing")
+            return SyncResult.Failed("Playlist link missing")
         }
-        try {
+        return try {
             val request = Request.Builder().url(url).build()
             http.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
