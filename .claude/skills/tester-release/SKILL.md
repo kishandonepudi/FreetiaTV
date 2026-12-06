@@ -30,6 +30,7 @@ description: Ship the current main to Freetia TV testers end to end - release ga
    - `git tag v<versionName>` on the release branch.
    - `git push origin release/v<name>-b<code> --tags`.
    - `git switch main && git merge --ff-only release/v<name>-b<code> && git push origin main`. If it can't fast-forward, stop and ask.
+   - **Branch retention (R3):** run `node scripts/release-branches.js`. If `prune` isn't empty, show the list and run its `command` (`git push origin --delete …`) after the user confirms. Keep every tag.
    - Update the Play release-status memory with the new versionCode.
    - After 48 h, check the R7 promote criteria and update the plan's Results section.
 6. **Report:**
