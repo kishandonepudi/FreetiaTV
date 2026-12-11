@@ -141,6 +141,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     // First run
     val firstRunCompleted = pref(K.FIRST_RUN_COMPLETED, false)
     val defaultPlaylistSeeded = pref(K.DEFAULT_PLAYLIST_SEEDED, false)
+    val defaultPlaylistsSeededCount = pref(K.DEFAULT_PLAYLISTS_SEEDED_COUNT, 0)
     val firstRunPinSetup = pref(K.FIRST_RUN_PIN_SETUP, false)
     val autoStartSetupShown = pref(K.AUTO_START_SETUP_SHOWN, false)
 
@@ -163,7 +164,7 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     suspend fun resetPreferences() {
         val keep = setOf<Preferences.Key<*>>(
             K.PIN_HASH, K.RECOVERY_CODE_HASH, K.RECOVERY_QUESTION, K.RECOVERY_ANSWER_HASH,
-            K.DEFAULT_PLAYLIST_SEEDED, K.FIRST_RUN_COMPLETED,
+            K.DEFAULT_PLAYLIST_SEEDED, K.DEFAULT_PLAYLISTS_SEEDED_COUNT, K.FIRST_RUN_COMPLETED,
         )
         store.edit { prefs -> registry.filter { it.key !in keep }.forEach { prefs.remove(it.key) } }
     }

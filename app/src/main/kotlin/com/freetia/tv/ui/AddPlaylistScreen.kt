@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.freetia.tv.R
 import com.freetia.tv.ui.theme.LocalBrand
+import kotlinx.coroutines.launch
 import java.net.URI
 
 // Long enough for token-bearing provider links, short enough to keep a pasted blob out of the database.
@@ -69,6 +71,35 @@ internal fun playlistUrlError(raw: String): String? {
     }
     return null
 }
+
+/**
+ * Host and last path segment only. Providers put tokens in the query string and often a username and password in
+ * the middle of the path (`/live/user/pass/…`), and none of that may sit on screen.
+ */
+internal fun recentLinkLabel(url: String): String {
+    val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return "Saved link"
+    val host = uri.host?.removePrefix("www.") ?: return "Saved link"
+    val segments = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
+    val label = when (segments.size) {
+        0 -> host
+        1 -> "$host/${segments[0]}"
+        else -> "$host/…/${segments.last()}"
+    }
+    return if (label.length > 48) label.take(47) + "…" else label
+}
+
+/** What a shortcut key does to the link typed so far. */
+internal fun applyShortcut(url: String, key: String): String = when (key) {
+    SHORTCUT_HTTPS -> if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
+    SHORTCUT_DELETE -> url.dropLast(1)
+    SHORTCUT_CLEAR -> ""
+    else -> url + key
+}.take(MAX_PLAYLIST_URL_LENGTH)
+
+internal const val SHORTCUT_HTTPS = "https://"
+internal const val SHORTCUT_DELETE = "⌫"
+internal const val SHORTCUT_CLEAR = "Clear"
+private val SHORTCUTS = listOf(SHORTCUT_HTTPS, "www.", ".com/", "/", ".m3u", ".m3u8", "?", "=", SHORTCUT_DELETE, SHORTCUT_CLEAR)
 
 internal fun defaultPlaylistName(url: String): String =
     runCatching { URI(url.trim()).host }.getOrNull()
@@ -96,6 +127,19 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
     val urlFocus = remember { FocusRequester() }
     val toggleFocus = remember { FocusRequester() }
     val addFocus = remember { FocusRequester() }
+    val firstShortcutFocus = remember { FocusRequester() }
+    val app = androidx.compose.ui.platform.LocalContext.current.applicationContext as com.freetia.tv.FreetiaApp
+    var recents by remember { mutableStateOf<List<String>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        recents = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { app.playlistUrlStore.recentLinks() }
+    }
+    var phoneDialog by rememberSaveable { mutableStateOf(false) }
+    var focusAddAfterPhone by remember { mutableStateOf(false) }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val setUrl = { value: String ->
+        url = value
+        error = null
+    }
 
     val submit = {
         val problem = playlistUrlError(url)
@@ -135,9 +179,11 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
         ) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(vertical = 8.dp)) {
                 Text(
-                    "Type the M3U or M3U8 link from your TV provider, then choose Add.",
+                    "Type the M3U or M3U8 link from your TV provider, then choose Add. Long link? Send it from your phone instead.",
                     fontSize = 15.sp, lineHeight = 1.3.em, color = brand.textMuted,
                 )
+                Spacer(Modifier.height(16.dp))
+                PillButton("Send a link from my phone", onClick = { phoneDialog = true }, primary = true)
                 Spacer(Modifier.height(20.dp))
                 FormField(
                     label = "Playlist link",
@@ -153,10 +199,50 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
                     isError = error != null,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                     modifier = Modifier.focusRequester(urlFocus),
+                    // Geometric search from the wide field would land on a middle shortcut.
+                    down = firstShortcutFocus,
                 )
                 error?.let {
                     Spacer(Modifier.height(6.dp))
                     Text(it, fontSize = 13.sp, lineHeight = 1.3.em, color = brand.error)
+                }
+                Spacer(Modifier.height(10.dp))
+                // Common link pieces in one press each, so the on-screen keyboard is needed only for the unique part.
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SHORTCUTS.forEachIndexed { i, key ->
+                        PillButton(
+                            key, onClick = { setUrl(applyShortcut(url, key)) },
+                            modifier = if (i == 0) Modifier.focusRequester(firstShortcutFocus) else Modifier,
+                        )
+                    }
+                    if (clipboard.hasText()) {
+                        PillButton("Paste", onClick = {
+                            clipboard.getText()?.text?.trim()?.take(MAX_PLAYLIST_URL_LENGTH)?.let(setUrl)
+                        })
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Tip: on your phone, make a short link with any link-shortening website, then type the short " +
+                        "link here. Freetia follows it to your playlist.",
+                    fontSize = 13.sp, lineHeight = 1.3.em, color = brand.textMuted,
+                )
+                if (recents.isNotEmpty()) {
+                    Spacer(Modifier.height(16.dp))
+                    Text("Recent links", fontSize = 13.sp, color = brand.textMuted)
+                    Spacer(Modifier.height(6.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        recents.forEach { link ->
+                            PillButton(recentLinkLabel(link), onClick = { setUrl(link) })
+                        }
+                        PillButton("Forget recent links", onClick = {
+                            recents = emptyList()
+                            app.appScope.launch(kotlinx.coroutines.Dispatchers.IO) { app.playlistUrlStore.forgetRecentLinks() }
+                        })
+                    }
                 }
                 Spacer(Modifier.height(16.dp))
                 FormField(
@@ -192,6 +278,26 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
 
         Spacer(Modifier.height(12.dp))
         HintBar("OK" to "Type or select", "↑↓" to "Move", "Back" to "Cancel")
+    }
+
+    if (phoneDialog) {
+        PhoneLinkDialog(
+            onLink = {
+                setUrl(it)
+                phoneDialog = false
+                focusAddAfterPhone = true
+            },
+            onDismiss = { phoneDialog = false },
+        )
+    }
+
+    LaunchedEffect(focusAddAfterPhone) {
+        if (focusAddAfterPhone) {
+            // The dialog must be gone before the Add button can take focus.
+            withFrameNanos { }
+            runCatching { addFocus.requestFocus() }
+            focusAddAfterPhone = false
+        }
     }
 
     LaunchedEffect(Unit) {

@@ -30,12 +30,15 @@ android {
 
     flavorDimensions += "distribution"
     productFlavors {
-        // Sideload / GitHub build: pre-adds a public community playlist on first run.
+        // Sideload / GitHub build: pre-adds public community playlists on first run.
         create("foss") {
             dimension = "distribution"
             buildConfigField("String", "DEFAULT_PLAYLIST_NAME", "\"India\"")
             buildConfigField("String", "DEFAULT_PLAYLIST_URL", "\"https://iptv-org.github.io/iptv/countries/in.m3u\"")
             buildConfigField("String", "DEFAULT_PLAYLIST_REGION", "\"IN\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_NAME", "\"Telugu\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_URL", "\"https://iptv-org.github.io/iptv/languages/te.m3u\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_REGION", "\"IN\"")
         }
         // Play Store / Amazon Appstore build: store IPTV policies reject apps that bundle stream sources.
         create("store") {
@@ -43,6 +46,9 @@ android {
             buildConfigField("String", "DEFAULT_PLAYLIST_NAME", "\"\"")
             buildConfigField("String", "DEFAULT_PLAYLIST_URL", "\"\"")
             buildConfigField("String", "DEFAULT_PLAYLIST_REGION", "\"\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_NAME", "\"\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_URL", "\"\"")
+            buildConfigField("String", "DEFAULT_PLAYLIST_2_REGION", "\"\"")
         }
     }
 

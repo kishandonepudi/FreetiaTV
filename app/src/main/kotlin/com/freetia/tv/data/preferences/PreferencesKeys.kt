@@ -82,6 +82,8 @@ object PreferencesKeys {
     // First run
     val FIRST_RUN_COMPLETED = booleanPreferencesKey("first_run_completed")
     val DEFAULT_PLAYLIST_SEEDED = booleanPreferencesKey("default_playlist_seeded")
+    /** How many of the flavor's default playlists have been offered; later builds can append more. */
+    val DEFAULT_PLAYLISTS_SEEDED_COUNT = intPreferencesKey("default_playlists_seeded_count")
     val FIRST_RUN_PIN_SETUP = booleanPreferencesKey("first_run_pin_setup")
     val AUTO_START_SETUP_SHOWN = booleanPreferencesKey("auto_start_setup_shown")
 

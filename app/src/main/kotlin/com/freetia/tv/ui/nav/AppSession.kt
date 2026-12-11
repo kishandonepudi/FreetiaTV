@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Activity-scoped app state shared by screens: the active playlist and its (Child Safe filtered) channels, the
@@ -110,6 +111,7 @@ class AppSession(
     fun addPlaylist(name: String, url: String, updateOnStartup: Boolean) {
         app.appScope.launch {
             val saved = app.playlistRepository.addNew(name, url, updateOnStartup)
+            withContext(Dispatchers.IO) { app.playlistUrlStore.rememberLink(url) }
             selectPlaylist(saved.id)
             app.playlistSyncer.sync(saved, force = true)
         }

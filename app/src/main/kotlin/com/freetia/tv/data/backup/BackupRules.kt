@@ -63,7 +63,7 @@ object SettingRules {
     val excluded: Set<String> = setOf(
         "pin_hash", "recovery_code_hash", "recovery_question", "recovery_answer_hash", "epg_source_url",
         "default_playlist_id", "last_playlist_id", "active_profile_id", "first_run_completed", "default_playlist_seeded",
-        "first_run_pin_setup", "auto_start_setup_shown", "analytics_enabled",
+        "default_playlists_seeded_count", "first_run_pin_setup", "auto_start_setup_shown", "analytics_enabled",
     )
 
     /** The normalised value, or null when [value] is not allowed for [key] (or the key is unknown). */

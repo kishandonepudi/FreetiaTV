@@ -1,0 +1,52 @@
+package com.freetia.tv.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+
+class AddPlaylistShortcutsTest {
+    @Test
+    fun prependsScheme_whenLinkHasNone() {
+        assertEquals("https://example.com", applyShortcut("example.com", SHORTCUT_HTTPS))
+    }
+
+    @Test
+    fun keepsLink_whenSchemeAlreadyThere() {
+        assertEquals("http://example.com", applyShortcut("http://example.com", SHORTCUT_HTTPS))
+    }
+
+    @Test
+    fun appendsPiece_whenOrdinaryShortcut() {
+        assertEquals("example.m3u", applyShortcut("example", ".m3u"))
+    }
+
+    @Test
+    fun removesLastCharacter_whenDelete() {
+        assertEquals("abc", applyShortcut("abcd", SHORTCUT_DELETE))
+        assertEquals("", applyShortcut("", SHORTCUT_DELETE))
+    }
+
+    @Test
+    fun emptiesLink_whenClear() {
+        assertEquals("", applyShortcut("https://example.com", SHORTCUT_CLEAR))
+    }
+
+    @Test
+    fun hidesQueryToken_whenLabellingRecentLink() {
+        val label = recentLinkLabel("https://www.example.com/get.php?username=me&password=secret")
+        assertEquals("example.com/get.php", label)
+        assertFalse(label.contains("secret"))
+    }
+
+    @Test
+    fun hidesMiddleOfPath_whenCredentialsAreInThePath() {
+        val label = recentLinkLabel("http://example.com:8080/live/someuser/somepass/playlist.m3u")
+        assertEquals("example.com/…/playlist.m3u", label)
+        assertFalse(label.contains("somepass"))
+    }
+
+    @Test
+    fun capsLabel_whenLastSegmentIsLong() {
+        assertEquals(48, recentLinkLabel("https://example.com/" + "a".repeat(80)).length)
+    }
+}

@@ -27,6 +27,7 @@ We collect **no personal data**: no analytics, no ads, no account and no crash u
 | S10 Dependencies | Weekly Dependabot / OSV scan. Any high-severity CVE blocks a release |
 | S11 Release build | `isMinifyEnabled = true`, `isDebuggable = false`, signed with the release key, `SHA256SUMS.txt` published |
 | S12 Child safety | Child Safe Mode and channel locks can't be bypassed through search, channel up/down, number entry or deep links |
+| S13 Local link server | "Send a link from my phone" (`PhoneLinkServer`) is the only listening socket. It binds only to the Wi-Fi or Ethernet IPv4 address (never a VPN), on a random port, gives each request 10 seconds, and only while its dialog is open (10 minutes at most). It accepts a link only with the six-digit code shown on the TV, locks after 5 wrong codes, checks the `Host` header against its own address (DNS rebinding), caps headers and body at 8 KB, and stops after one link. It is plain HTTP because no phone trusts a LAN certificate; that is accepted for a one-time, code-gated handoff on the user's own network and must not grow into a general API |
 
 ## 3. Store policy guardrails
 - The `store` flavor bundles no stream sources or links. It's a player for user-supplied playlists only.
