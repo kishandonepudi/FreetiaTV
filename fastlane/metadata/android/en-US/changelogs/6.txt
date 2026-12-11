@@ -1,0 +1,6 @@
+Freetia TV 1.0.5
+• Add a playlist from your phone: scan the QR code or enter the code, then send the link over your home Wi-Fi
+• Type links faster with the remote: shortcut keys for common link parts, plus Paste
+• Pick from your recent links
+• Tip: short links work too
+• Fresh new logo and icons
