@@ -46,7 +46,9 @@ class AddPlaylistShortcutsTest {
     }
 
     @Test
-    fun capsLabel_whenLastSegmentIsLong() {
-        assertEquals(48, recentLinkLabel("https://example.com/" + "a".repeat(80)).length)
+    fun hidesSegment_whenItIsNotAFileName() {
+        assertEquals("example.com/…", recentLinkLabel("https://example.com/abc123token"))
+        assertEquals("example.com/…", recentLinkLabel("http://example.com/user/secretpass"))
+        assertEquals("example.com/…", recentLinkLabel("https://example.com/" + "a".repeat(40) + ".m3u"))
     }
 }

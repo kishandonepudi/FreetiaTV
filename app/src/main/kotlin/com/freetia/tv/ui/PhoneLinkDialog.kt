@@ -97,13 +97,13 @@ fun PhoneLinkDialog(onLink: (String) -> Unit, onDismiss: () -> Unit) {
                     Spacer(Modifier.width(20.dp))
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("No camera? Open this on your phone:", fontSize = 13.sp, color = brand.textMuted)
+                    Text("No camera? Open this on your phone:", fontSize = 13.sp, lineHeight = 1.3.em, color = brand.textMuted)
                     Text(shown.substringBefore("/?"), fontSize = 16.sp, color = brand.textPrimary, lineHeight = 1.3.em)
                     Spacer(Modifier.size(8.dp))
-                    Text("Code", fontSize = 13.sp, color = brand.textMuted)
+                    Text("Code", fontSize = 13.sp, lineHeight = 1.3.em, color = brand.textMuted)
                     Text(
                         server.code.chunked(3).joinToString(" "),
-                        fontSize = 28.sp, fontWeight = FontWeight.Bold, color = brand.textPrimary,
+                        fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = brand.textPrimary,
                     )
                 }
             }

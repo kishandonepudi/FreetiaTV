@@ -38,6 +38,7 @@ class DefaultPlaylistSeeder(
         if (pending.isEmpty()) return false
 
         val firstEver = pending.size == defaults.size
+        val alreadyDone = defaults.size - pending.size
         pending.forEachIndexed { i, d ->
             repository.add(
                 PlaylistEntity(
@@ -52,9 +53,10 @@ class DefaultPlaylistSeeder(
                 ),
                 url = d.url,
             )
+            // After each add, so being killed between two adds never re-adds the first one on the next start.
+            settings.defaultPlaylistsSeededCount.set(alreadyDone + i + 1)
+            settings.defaultPlaylistSeeded.set(true)
         }
-        settings.defaultPlaylistsSeededCount.set(defaults.size)
-        settings.defaultPlaylistSeeded.set(true)
         return true
     }
 }

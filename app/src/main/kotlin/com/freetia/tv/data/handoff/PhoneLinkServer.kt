@@ -22,6 +22,7 @@ import java.net.SocketTimeoutException
 import java.net.URLDecoder
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.concurrent.atomic.AtomicReference
 
 /**
  * Lets the user type a long playlist link on their phone instead of the TV remote (SECURITY_STANDARDS S13).
@@ -49,14 +50,15 @@ class PhoneLinkServer(
     suspend fun run(onReady: (String) -> Unit, onLink: (String) -> Unit): Outcome = withContext(Dispatchers.IO) {
         ServerSocket(0, BACKLOG, address).use { server ->
             server.soTimeout = 1_000
-            var client: Socket? = null
+            // Written by the IO loop, read by the closer on another thread.
+            val client = AtomicReference<Socket?>(null)
             // Blocking socket calls ignore cancellation; closing the sockets is what stops them when the dialog goes.
             val closer = launch {
                 try {
                     awaitCancellation()
                 } finally {
                     runCatching { server.close() }
-                    runCatching { client?.close() }
+                    runCatching { client.get()?.close() }
                 }
             }
             try {
@@ -72,11 +74,11 @@ class PhoneLinkServer(
                     } catch (e: IOException) {
                         if (server.isClosed) break else continue
                     }
-                    client = socket
+                    client.set(socket)
                     // One slow client must not hold the only handler past the server's own life.
                     val requestDeadline = minOf(System.currentTimeMillis() + REQUEST_BUDGET_MS, deadline)
                     val result = socket.use { handle(it, host, requestDeadline) }
-                    client = null
+                    client.set(null)
                     when (result) {
                         is Handled.Link -> {
                             withContext(Dispatchers.Main) { onLink(result.url) }
@@ -296,10 +298,10 @@ class PhoneLinkServer(
                   main{max-width:480px;margin:0 auto;padding:28px 20px}
                   h1{font-size:22px;margin:0 0 6px}
                   p{color:#9AA3B2;margin:0 0 20px}
-                  .note{color:#FFFFFF;background:#1A2030;border-left:3px solid #8B5CF6;padding:10px 12px;border-radius:6px}
+                  .note{color:#FFFFFF;background:#161B26;border-left:3px solid #8B5CF6;padding:10px 12px;border-radius:6px}
                   label{display:block;color:#9AA3B2;font-size:14px;margin-bottom:16px}
                   input{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:14px;font-size:16px;
-                    color:#FFFFFF;background:#151A24;border:1px solid #2A3142;border-radius:10px}
+                    color:#FFFFFF;background:#1F2633;border:1px solid rgba(154,163,178,.3);border-radius:10px}
                   button{width:100%;padding:14px;font-size:16px;font-weight:600;color:#FFFFFF;border:0;border-radius:24px;
                     background:linear-gradient(135deg,#4C8DFF,#8B5CF6)}
                 </style></head><body><main>

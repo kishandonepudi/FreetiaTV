@@ -80,12 +80,11 @@ internal fun recentLinkLabel(url: String): String {
     val uri = runCatching { URI(url.trim()) }.getOrNull() ?: return "Saved link"
     val host = uri.host?.removePrefix("www.") ?: return "Saved link"
     val segments = uri.rawPath.orEmpty().split('/').filter { it.isNotEmpty() }
-    val label = when (segments.size) {
-        0 -> host
-        1 -> "$host/${segments[0]}"
-        else -> "$host/…/${segments.last()}"
-    }
-    return if (label.length > 48) label.take(47) + "…" else label
+    if (segments.isEmpty()) return host
+    // Only a short file name is safe to show; a bare segment may be a token, a password or a short-link slug.
+    val last = segments.last().takeIf { '.' in it && it.length <= 24 }
+        ?: return "$host/…"
+    return if (segments.size == 1) "$host/$last" else "$host/…/$last"
 }
 
 /** What a shortcut key does to the link typed so far. */
@@ -232,7 +231,7 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
                 )
                 if (recents.isNotEmpty()) {
                     Spacer(Modifier.height(16.dp))
-                    Text("Recent links", fontSize = 13.sp, color = brand.textMuted)
+                    Text("Recent links", fontSize = 13.sp, lineHeight = 1.3.em, color = brand.textMuted)
                     Spacer(Modifier.height(6.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         recents.forEach { link ->
