@@ -48,13 +48,14 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) ReminderLaunch.fromIntent(this, intent)
         setContent {
             val highContrast by app.settings.highContrast.flow.collectAsState(initial = false)
+            val easyMode by app.settings.easyMode.flow.collectAsState(initial = false)
             val textSize by app.settings.textSizePercent.flow.collectAsState(initial = 100)
             // The back stack survives rotation and process death; routes are Serializable.
             val nav = rememberSaveable(saver = NavigatorSaver) { Navigator() }
             val session = remember { AppSession(app, lifecycleScope, BrandToastState()) { AppExit.exit(app) } }
             val reminderChannel by ReminderLaunch.pending.collectAsState()
             LaunchedEffect(reminderChannel) { reminderChannel?.let { nav.play(it); ReminderLaunch.consume() } }
-            FreetiaTheme(darkTheme = true, highContrast = highContrast, textSizePercent = textSize) { FreetiaNavHost(nav, session) }
+            FreetiaTheme(darkTheme = true, highContrast = highContrast, textSizePercent = textSize, easyMode = easyMode) { FreetiaNavHost(nav, session) }
         }
     }
 

@@ -346,11 +346,18 @@ internal fun NavigationPage() {
 internal fun DisplayPage() {
     val c = rememberSettingsCtx()
     val s = c.s
+    val easyMode = s.easyMode.collect()
     val highContrast = s.highContrast.collect()
     val percent = s.textSizePercent.collect()
     val osd = s.osdTimeoutSeconds.collect()
 
     SettingsScaffold("Display") {
+        item {
+            SettingToggleRow(
+                "Easy mode", easyMode, { c.set(s.easyMode, it) },
+                subtitle = "Bigger text, stronger colours, simpler controls", modifier = Modifier.describe("Easy mode"),
+            )
+        }
         item {
             SettingChoiceRow(
                 "Theme", listOf(false, true), highContrast, { c.set(s.highContrast, it) },

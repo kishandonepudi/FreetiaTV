@@ -39,6 +39,8 @@ import com.freetia.tv.ui.PAGING_THRESHOLD
 import com.freetia.tv.ui.player.PlayerScreen
 import com.freetia.tv.ui.components.BrandToastHost
 import com.freetia.tv.ui.components.VersionStamp
+import com.freetia.tv.ui.components.ExitConfirmDialog
+import com.freetia.tv.ui.components.EasyModeOfferDialog
 import com.freetia.tv.ui.system.AppUpdateHost
 import com.freetia.tv.ui.components.LocalBrandToast
 import com.freetia.tv.ui.diagnostics.DiagnosticsScreen
@@ -133,8 +135,12 @@ fun FreetiaNavHost(nav: Navigator, session: AppSession) {
         retained += keys
     }
 
+    val easyMode by app.settings.easyMode.flow.collectAsState(initial = false)
+    val offered by app.settings.easyModeOffered.flow.collectAsState(initial = true)
+    var confirmExit by rememberSaveable { mutableStateOf(false) }
     BackHandler {
         if (nav.pop()) return@BackHandler
+        if (easyMode) { confirmExit = true; return@BackHandler }
         if (exitGate.onBack(SystemClock.uptimeMillis())) session.exitApp()
         else session.toast.show("Press Back again to exit")
     }
@@ -175,6 +181,8 @@ fun FreetiaNavHost(nav: Navigator, session: AppSession) {
             SystemHost(nav)
             AppUpdateHost(held = fullBleed)
             if (!fullBleed) VersionStamp()
+            if (confirmExit) ExitConfirmDialog(onKeep = { confirmExit = false }, onClose = { session.exitApp() })
+            if (!offered && route is Route.Home) EasyModeOfferDialog(onDone = {})
             BrandToastHost(session.toast)
         }
     }
