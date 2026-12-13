@@ -1,6 +1,12 @@
 package com.freetia.tv.ui
 
 import android.text.format.DateFormat
+import android.view.KeyEvent
+import com.freetia.tv.data.lang.LanguageOrder
+import com.freetia.tv.data.lang.LanguageRules
+import com.freetia.tv.data.lang.ListJump
+import com.freetia.tv.ui.player.NumberEntry
+import com.freetia.tv.ui.library.LanguageOfferHost
 import android.view.LayoutInflater
 import android.widget.FrameLayout
 import androidx.annotation.OptIn
@@ -111,6 +117,24 @@ internal const val ALL = "All"
 internal const val OTHER = "Other"
 // Above this many channels the list is paged from Room instead of indexed in memory (§4).
 internal const val PAGING_THRESHOLD = 5_000
+
+/**
+ * One item of the category rail or chip row. [key] is what gets selected ("lang:tel" for a language, so it can
+ * never collide with a group-title); [count] -1 = unknown or none. Headers are labels and take no focus.
+ */
+@Immutable
+internal data class RailEntry(
+    val key: String,
+    val label: String,
+    val count: Int,
+    val header: Boolean = false,
+    val isLanguage: Boolean = false,
+)
+
+internal const val LANG_PREFIX = "lang:"
+internal const val HEADER_LANGUAGES = "header:languages"
+internal const val HEADER_CATEGORIES = "header:categories"
+internal const val MAX_RAIL_LANGUAGES = 20
 // Waiting before starting the preview avoids opening a stream for every row scrolled past.
 private const val PREVIEW_DELAY_MS = 900L
 // Holding a D-pad key moves focus every ~50 ms; the guide is only queried once focus settles on a row.
@@ -145,6 +169,7 @@ fun ChannelListScreen(
     val regionStored by app.settings.selectedRegion.flow.collectAsState(initial = RegionFilter.ALL)
     val region = remember(regionStored) { RegionFilter.decode(regionStored) }
     val allPlaylists by session.playlists.collectAsState()
+    val languageSort by session.languageSort.collectAsState(initial = null)
     var viewAll by rememberSaveable { mutableStateOf(false) }
     var showSwitcher by remember { mutableStateOf(false) }
     var contextChannel by remember { mutableStateOf<ChannelEntity?>(null) }
@@ -238,7 +263,7 @@ fun ChannelListScreen(
                         PagedBrowser(
                             playlistId = null, region = region, wide = wide, actions = browseActions,
                             favouriteIds = favouriteIds, onPlay = onPlay, onFocusChannel = { focusedChannel = it },
-                            onContext = { contextChannel = it },
+                            onContext = { contextChannel = it }, languageSort = languageSort,
                         )
                     }
                     playlist == null -> EmptyState(
@@ -250,12 +275,14 @@ fun ChannelListScreen(
                         playlistId = playlist.id, region = region, wide = wide, actions = browseActions,
                         favouriteIds = favouriteIds, onPlay = onPlay, onFocusChannel = { focusedChannel = it },
                         onContext = { contextChannel = it },
+                        languageSort = languageSort,
                     )
                     else -> ChannelBrowser(
                         shown, wide, selected, onSelect = { selected = it }, memory, focusChannelId, onPlay,
                         browseActions, favouriteIds,
                         onFocusChannel = { focusedChannel = it },
                         onContext = { contextChannel = it },
+                        languageSort = languageSort,
                     )
                 }
             }
@@ -266,7 +293,9 @@ fun ChannelListScreen(
                 topBarFocused -> HintBar("←→" to "Move", "OK" to "Open", "↓" to "Browse", "Back ×2" to "Exit")
                 noChannels -> HintBar("OK" to "Add playlist", backHint)
                 wide -> HintBar(
-                    "OK" to "Watch", "Hold OK" to "Actions", "←→" to "Categories", "↑↓" to "Browse", backHint,
+                    "OK" to "Watch", "Hold OK" to "Actions", "←→" to "Categories", "↑↓" to "Browse",
+                    *(if (languageSort != null) arrayOf("Hold ↑↓" to "Next language") else emptyArray<Pair<String, String>>()),
+                    "0-9" to "Go to #", backHint,
                     touchText = TOUCH_HINT,
                 )
                 else -> HintBar(
@@ -277,6 +306,7 @@ fun ChannelListScreen(
     }
 
     contextChannel?.let { ChannelContextMenu(it, onDismiss = { contextChannel = null }) }
+    LanguageOfferHost(playlist?.id, blocked = contextChannel != null || showSwitcher)
     if (showSwitcher) {
         PlaylistSwitcherDialog(
             playlists = allPlaylists.orEmpty(),
@@ -309,21 +339,41 @@ private class BrowseMemory {
 /** Categories split once per channel list, so key presses never re-split groupTitle. */
 @Immutable
 private class CategoryIndex(
-    val categories: List<Pair<String, Int>>,
+    val categories: List<RailEntry>,
     val byCategory: Map<String, List<ChannelEntity>>,
     val categoriesOf: Map<Long, List<String>>,
+    /** Set when the list is sorted by language: section headers and jumps follow it. */
+    val order: LanguageOrder?,
 )
 
-private fun buildIndex(channels: List<ChannelEntity>): CategoryIndex {
+private fun buildIndex(channels: List<ChannelEntity>, preferred: List<String>?): CategoryIndex {
     val categoriesOf = HashMap<Long, List<String>>(channels.size * 2)
     val byCategory = LinkedHashMap<String, MutableList<ChannelEntity>>()
+    val byLanguage = HashMap<String, MutableList<ChannelEntity>>()
     for (ch in channels) {
         val cats = ch.categories()
         categoriesOf[ch.id] = cats
         cats.forEach { byCategory.getOrPut(it) { ArrayList() }.add(ch) }
+        LanguageRules.split(ch.autoLanguage).forEach { byLanguage.getOrPut(it) { ArrayList() }.add(ch) }
     }
-    val counts = byCategory.entries.sortedByDescending { it.value.size }.map { it.key to it.value.size }
-    return CategoryIndex(listOf(ALL to channels.size) + counts, byCategory + (ALL to channels), categoriesOf)
+    val counts = byCategory.entries.sortedByDescending { it.value.size }.map { RailEntry(it.key, it.key, it.value.size) }
+    val languages = byLanguage.entries
+        .sortedWith(compareByDescending<Map.Entry<String, MutableList<ChannelEntity>>> { it.value.size }.thenBy { it.key })
+        .take(MAX_RAIL_LANGUAGES)
+    val entries = ArrayList<RailEntry>(counts.size + languages.size + 3)
+    entries += RailEntry(ALL, ALL, channels.size)
+    // One language is no choice at all; the block only appears when there is something to pick between.
+    if (byLanguage.size >= 2) {
+        entries += RailEntry(HEADER_LANGUAGES, "Languages", -1, header = true)
+        languages.forEach { entries += RailEntry(LANG_PREFIX + it.key, LanguageRules.nameOf(it.key), it.value.size, isLanguage = true) }
+        entries += RailEntry(HEADER_CATEGORIES, "Categories", -1, header = true)
+    }
+    entries += counts
+    val lists = LinkedHashMap<String, List<ChannelEntity>>(byCategory)
+    languages.forEach { lists[LANG_PREFIX + it.key] = it.value }
+    lists[ALL] = channels
+    val order = preferred?.let { LanguageOrder.of(it, channels.asSequence().map { c -> c.autoLanguage }) }
+    return CategoryIndex(entries, lists, categoriesOf, order)
 }
 
 private fun Modifier.ambientBackground(brand: BrandColors, flat: Boolean): Modifier =
@@ -439,12 +489,13 @@ private fun ChannelBrowser(
     favouriteIds: Set<Long>,
     onFocusChannel: (ChannelEntity?) -> Unit,
     onContext: (ChannelEntity) -> Unit,
+    languageSort: List<String>?,
 ) {
     // Splitting groupTitle for 10k channels is long enough to drop frames, so it runs off the main thread;
     // the previous index stays on screen until the new one is ready.
     var index by remember { mutableStateOf<CategoryIndex?>(null) }
-    LaunchedEffect(channels) {
-        index = withContext(Dispatchers.Default) { buildIndex(channels) }
+    LaunchedEffect(channels, languageSort) {
+        index = withContext(Dispatchers.Default) { buildIndex(channels, languageSort) }
     }
     val idx = index ?: return
     // A refresh or process-death restore can leave a category that no longer exists; the rail's focus restorer
@@ -473,7 +524,7 @@ private fun ChannelBrowser(
             key(selected) {
                 ChannelList(
                     visible, selected, idx.categoriesOf, memory, focusChannelId, autoFocus, onPlay, onRowFocus,
-                    favouriteIds, onContext, modifier = Modifier.weight(1f),
+                    favouriteIds, onContext, idx.order, modifier = Modifier.weight(1f),
                 )
             }
             Spacer(Modifier.width(20.dp))
@@ -487,7 +538,7 @@ private fun ChannelBrowser(
             key(selected) {
                 ChannelList(
                     visible, selected, idx.categoriesOf, memory, focusChannelId, autoFocus, onPlay, onRowFocus,
-                    favouriteIds, onContext, modifier = Modifier.weight(1f),
+                    favouriteIds, onContext, idx.order, modifier = Modifier.weight(1f),
                 )
             }
         }
@@ -497,7 +548,7 @@ private fun ChannelBrowser(
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
 @Composable
 internal fun CategoryRail(
-    categories: List<Pair<String, Int>>,
+    categories: List<RailEntry>,
     selected: String,
     onSelect: (String) -> Unit,
     actions: List<Pair<String, () -> Unit>>,
@@ -518,13 +569,17 @@ internal fun CategoryRail(
             .focusProperties { enter = { selectedItem } }
             .focusGroup(),
     ) {
-        items(categories, key = { it.first }) { (name, count) ->
-            CategoryItem(
-                name, count.takeIf { it >= 0 }, name == selected,
-                onClick = { onSelect(name) },
-                onFocused = onFocused,
-                modifier = if (name == selected) Modifier.focusRequester(selectedItem) else Modifier,
-            )
+        items(categories, key = { it.key }) { entry ->
+            if (entry.header) {
+                RailHeader(entry.label)
+            } else {
+                CategoryItem(
+                    entry.label, entry.count.takeIf { it >= 0 }, entry.key == selected,
+                    onClick = { onSelect(entry.key) },
+                    onFocused = onFocused,
+                    modifier = if (entry.key == selected) Modifier.focusRequester(selectedItem) else Modifier,
+                )
+            }
         }
         // Google TV / Chromecast remotes have no MENU key, so every screen the colour buttons open (and the
         // playlist form) needs a reachable item too. An Int key can never collide with a category name.
@@ -532,6 +587,14 @@ internal fun CategoryRail(
             CategoryItem(label, count = null, isSelected = false, onClick = run, onFocused = onFocused, selectOnFocus = false)
         }
     }
+}
+
+@Composable
+private fun RailHeader(label: String) {
+    Text(
+        label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = LocalBrand.current.textMuted,
+        maxLines = 1, modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+    )
 }
 
 @Composable
@@ -586,7 +649,7 @@ private fun CategoryItem(
 
 @Composable
 internal fun CategoryChips(
-    categories: List<Pair<String, Int>>,
+    categories: List<RailEntry>,
     selected: String,
     onSelect: (String) -> Unit,
     actions: List<Pair<String, () -> Unit>>,
@@ -596,8 +659,10 @@ internal fun CategoryChips(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
     ) {
-        items(categories, key = { it.first }) { (name, _) ->
-            CategoryChip(name, name == selected, onSelect = { onSelect(name) })
+        // Header labels have no place in a chip row; a language chip carries its count so "Telugu 45" reads at a glance.
+        items(categories.filterNot { it.header }, key = { it.key }) { entry ->
+            val label = if (entry.isLanguage && entry.count > 0) "${entry.label} ${entry.count}" else entry.label
+            CategoryChip(label, entry.key == selected, onSelect = { onSelect(entry.key) })
         }
         // Phones have no MENU key; these are their touch targets for the library screens and the form.
         itemsIndexed(actions, key = { i, _ -> -(i + 1) }) { _, (label, run) ->
@@ -656,6 +721,49 @@ private fun CategoryChip(name: String, isSelected: Boolean, onSelect: () -> Unit
     }
 }
 
+/** A row of the list: a language section header or a channel (with its index in the channel list). */
+private sealed interface ListRow {
+    data class Header(val code: String, val count: Int) : ListRow
+    data class Item(val ch: ChannelEntity, val index: Int) : ListRow
+}
+
+private class ListModel(val rows: List<ListRow>, val rowOfChannel: IntArray, val sectionStarts: IntArray)
+
+/** Section headers only when the list really spans several languages; otherwise a plain list. */
+private fun buildListModel(channels: List<ChannelEntity>, order: LanguageOrder?): ListModel {
+    val sections = order?.let { o -> channels.map { o.sectionOf(it.autoLanguage) } }
+    val counts = HashMap<String, Int>()
+    sections?.forEach { counts[it] = (counts[it] ?: 0) + 1 }
+    val withHeaders = sections != null && counts.size >= 2
+    val rows = ArrayList<ListRow>(channels.size + counts.size)
+    val rowOf = IntArray(channels.size)
+    val starts = ArrayList<Int>()
+    var last: String? = null
+    channels.forEachIndexed { i, ch ->
+        val section = sections?.get(i)
+        if (withHeaders && section != null && section != last) {
+            rows += ListRow.Header(section, counts[section] ?: 0)
+            starts += i
+            last = section
+        }
+        rowOf[i] = rows.size
+        rows += ListRow.Item(ch, i)
+    }
+    return ListModel(rows, rowOf, starts.toIntArray())
+}
+
+@Composable
+internal fun SectionHeader(code: String, count: Int) {
+    val brand = LocalBrand.current
+    val name = if (code.isEmpty()) "Other languages" else LanguageRules.nameOf(code)
+    Text(
+        if (count >= 0) "$name · $count" else name, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = brand.textMuted,
+        maxLines = 1, modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, bottom = 2.dp),
+    )
+}
+
+private data class Jump(val id: Long, val index: Int, val seq: Int)
+
 @kotlin.OptIn(ExperimentalComposeUiApi::class)
 @Composable
 private fun ChannelList(
@@ -669,6 +777,7 @@ private fun ChannelList(
     onFocus: (ChannelEntity) -> Unit,
     favouriteIds: Set<Long>,
     onContext: (ChannelEntity) -> Unit,
+    order: LanguageOrder?,
     modifier: Modifier,
 ) {
     if (channels.isEmpty()) {
@@ -676,38 +785,134 @@ private fun ChannelList(
         return
     }
     val brand = LocalBrand.current
+    val app = LocalContext.current.applicationContext as FreetiaApp
     // Resolved once per category (the caller keys on it): re-emissions of the same list must not move the
     // focus target or the scroll position.
     val targetId = remember {
         val id = memory.focusedId ?: focusChannelId
         (channels.firstOrNull { it.id == id } ?: channels.first()).id
     }
+    val model = remember(channels, order) { buildListModel(channels, order) }
     val state = remember {
         memory.listState?.takeIf { memory.category == category } ?: run {
             val start = channels.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
-            LazyListState(firstVisibleItemIndex = (start - 3).coerceAtLeast(0)).also {
+            LazyListState(firstVisibleItemIndex = (model.rowOfChannel[start] - 3).coerceAtLeast(0)).also {
                 memory.category = category
                 memory.listState = it
             }
         }
     }
     val target = remember { FocusRequester() }
-    LazyColumn(
-        state = state,
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        // The bottom padding lets the last row scroll clear of the fade.
-        contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = FadeHeight),
-        modifier = modifier.fillMaxHeight().bottomFade(brand.ink).focusRestorer(),
-    ) {
-        items(channels, key = { it.id }) { ch ->
-            ChannelRow(
-                ch,
-                primaryCategory = categoriesOf[ch.id]?.firstOrNull(),
-                onClick = { onPlay(ch) },
-                onFocus = { onFocus(ch) },
-                favourite = ch.id in favouriteIds,
-                onLongPress = { onContext(ch) },
-                modifier = if (ch.id == targetId) Modifier.focusRequester(target) else Modifier,
+    val jumpFocus = remember { FocusRequester() }
+    var jump by remember { mutableStateOf<Jump?>(null) }
+    var current by remember { mutableIntStateOf(channels.indexOfFirst { it.id == targetId }.coerceAtLeast(0)) }
+    val keyUpSwallowed = remember { BooleanArray(1) }
+    var typed by remember { mutableStateOf("") }
+    val entryTimeout by app.settings.numberEntryTimeoutMs.flow.collectAsState(initial = 2_000)
+    val numbers = remember(channels) { IntArray(channels.size) { channels[it].number } }
+
+    // Focus always lands on a real row: scroll it into the composed window first, then ask for focus.
+    fun jumpTo(index: Int) {
+        val i = index.coerceIn(0, channels.size - 1)
+        jump = Jump(channels[i].id, i, (jump?.seq ?: 0) + 1)
+    }
+    LaunchedEffect(jump) {
+        val j = jump ?: return@LaunchedEffect
+        state.scrollToItem((model.rowOfChannel[j.index] - 1).coerceAtLeast(0))
+        repeat(3) {
+            withFrameNanos { }
+            if (runCatching { jumpFocus.requestFocus() }.isSuccess) return@LaunchedEffect
+        }
+    }
+    LaunchedEffect(typed) {
+        if (typed.isEmpty()) return@LaunchedEffect
+        delay(entryTimeout.toLong())
+        val index = typed.toIntOrNull()?.let { ListJump.indexForNumber(numbers, it) }
+        typed = ""
+        if (index != null) jumpTo(index)
+    }
+
+    Box(modifier.fillMaxHeight()) {
+        LazyColumn(
+            state = state,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            // The bottom padding lets the last row scroll clear of the fade.
+            contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 4.dp, bottom = FadeHeight),
+            modifier = Modifier
+                .fillMaxSize()
+                .bottomFade(brand.ink)
+                .onPreviewKeyEvent { e ->
+                    val native = e.nativeKeyEvent
+                    val down = e.type == KeyEventType.KeyDown
+                    val code = native.keyCode
+                    when {
+                        // Holding Up/Down hops between language sections instead of crawling row by row. Without
+                        // sections, or past the last one, the normal repeat scroll is left alone.
+                        (e.key == Key.DirectionDown || e.key == Key.DirectionUp) && model.sectionStarts.isNotEmpty() -> {
+                            if (down && native.repeatCount > 0) {
+                                val hop = native.repeatCount == 1 || native.repeatCount % 10 == 0
+                                val to = if (!hop) current else if (e.key == Key.DirectionDown) {
+                                    ListJump.nextStart(model.sectionStarts, current)
+                                } else {
+                                    ListJump.previousStart(model.sectionStarts, current)
+                                }
+                                if (to == null) false else { keyUpSwallowed[0] = true; if (hop) jumpTo(to); true }
+                            } else if (!down && keyUpSwallowed[0]) {
+                                keyUpSwallowed[0] = false
+                                true
+                            } else false
+                        }
+                        e.key == Key.ChannelUp || e.key == Key.PageUp || e.key == Key.ChannelDown || e.key == Key.PageDown -> {
+                            if (down) {
+                                val delta = if (e.key == Key.ChannelUp || e.key == Key.PageUp) -PAGE_ROWS else PAGE_ROWS
+                                jumpTo(ListJump.byRows(current, delta, channels.size))
+                            }
+                            true
+                        }
+                        code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 || code in KeyEvent.KEYCODE_NUMPAD_0..KeyEvent.KEYCODE_NUMPAD_9 -> {
+                            if (down && native.repeatCount == 0) {
+                                val digit = if (code <= KeyEvent.KEYCODE_9) code - KeyEvent.KEYCODE_0 else code - KeyEvent.KEYCODE_NUMPAD_0
+                                typed = NumberEntry.append(typed, digit)
+                            }
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                .focusRestorer(),
+        ) {
+            items(model.rows, key = { row ->
+                when (row) {
+                    is ListRow.Header -> "h:${row.code}"
+                    is ListRow.Item -> row.ch.id
+                }
+            }) { row ->
+                when (row) {
+                    is ListRow.Header -> SectionHeader(row.code, row.count)
+                    is ListRow.Item -> {
+                        val ch = row.ch
+                        ChannelRow(
+                            ch,
+                            primaryCategory = categoriesOf[ch.id]?.firstOrNull(),
+                            onClick = { onPlay(ch) },
+                            onFocus = { current = row.index; onFocus(ch) },
+                            favourite = ch.id in favouriteIds,
+                            onLongPress = { onContext(ch) },
+                            modifier = when {
+                                ch.id == jump?.id -> Modifier.focusRequester(jumpFocus)
+                                ch.id == targetId -> Modifier.focusRequester(target)
+                                else -> Modifier
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        if (typed.isNotEmpty()) {
+            Text(
+                typed, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = brand.textPrimary,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+                    .background(brand.panel, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 6.dp),
             )
         }
     }
@@ -719,6 +924,8 @@ private fun ChannelList(
         }
     }
 }
+
+private const val PAGE_ROWS = 10
 
 @Composable
 internal fun ChannelRow(

@@ -10,7 +10,9 @@ import com.freetia.tv.core.safety.ChannelFilter
 import com.freetia.tv.core.util.DeviceDetector
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
+import com.freetia.tv.data.lang.LanguageOrder
 import com.freetia.tv.data.model.PlaylistEntity
+import com.freetia.tv.data.settings.ChannelSort
 import com.freetia.tv.data.repository.ChannelScope
 import com.freetia.tv.data.repository.StartupRules
 import com.freetia.tv.ui.components.BrandToastState
@@ -132,13 +134,25 @@ class AppSession(
         if (remember) app.appScope.launch { app.settings.lastPlaylistId.set(id) }
     }
 
+    /**
+     * The user's preferred languages when channels are sorted by language, null for plain channel-number order.
+     * Home, the player's Up/Down and the paged list all read this, so they agree on the order.
+     */
+    val languageSort: Flow<List<String>?> =
+        combine(app.settings.channelSort.flow, app.settings.preferredLanguages.flow) { sort, stored ->
+            if (sort == ChannelSort.LANGUAGE) LanguageOrder.parsePreferred(stored) else null
+        }.distinctUntilChanged()
+
     /** A playlist's channels (slim rows) with Child Safe Mode and "hide dead streams" applied. */
     fun channelsFor(playlistId: Long): Flow<List<ChannelRef>> =
         combine(
             app.database.channelDao().observeRefs(playlistId).settle(),
             app.settings.childSafeMode.flow,
             app.settings.hideDeadStreams.flow,
-        ) { list, childSafe, hideDead -> ChannelFilter.visible(list, childSafe, hideDead) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+            languageSort,
+        ) { list, childSafe, hideDead, preferred ->
+            sortedByLanguage(ChannelFilter.visible(list, childSafe, hideDead), preferred, { it.autoLanguage }, { it.number })
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /** Full rows for the Home list, which needs logos and stream URLs; only used below its paging threshold. */
     fun fullChannelsFor(playlistId: Long): Flow<List<ChannelEntity>> =
@@ -146,7 +160,10 @@ class AppSession(
             app.database.channelDao().getByPlaylistFlow(playlistId).settle(),
             app.settings.childSafeMode.flow,
             app.settings.hideDeadStreams.flow,
-        ) { list, childSafe, hideDead -> ChannelFilter.visible(list, childSafe, hideDead) }.distinctUntilChanged().flowOn(Dispatchers.Default)
+            languageSort,
+        ) { list, childSafe, hideDead, preferred ->
+            sortedByLanguage(ChannelFilter.visible(list, childSafe, hideDead), preferred, { it.autoLanguage }, { it.number })
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
     /**
      * Saves a new playlist (URL into encrypted storage) and downloads it. appScope, not a UI scope: the first
@@ -168,6 +185,10 @@ class AppSession(
         }
     }
 }
+
+private fun <T> sortedByLanguage(
+    list: List<T>, preferred: List<String>?, language: (T) -> String, number: (T) -> Int,
+): List<T> = if (preferred == null) list else LanguageOrder.of(preferred, list.asSequence().map(language)).sort(list, language, number)
 
 /**
  * A sync or health check invalidates the channels table many times in a row; each Room emission would re-read and

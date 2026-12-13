@@ -20,7 +20,7 @@
     <li>No account. No sign-in.</li>
     <li>No analytics, no advertising, no tracking SDKs.</li>
     <li>Everything you set up stays on your device.</li>
-    <li>No server: the app talks only to addresses you enter.</li>
+    <li>No server: the app talks only to addresses you enter, plus one public channel directory (see Network requests).</li>
   </ul>
 
   <h2>What is stored on your device</h2>
@@ -40,6 +40,7 @@
     <li>health-check requests to the streams in your playlists, to find streams that no longer work.</li>
   </ul>
   <p>The GitHub (foss) build also downloads one public starter playlist on first run, from <code>https://iptv-org.github.io/iptv/countries/in.m3u</code>. The store builds do not do this.</p>
+  <p>Unless you turn off "Find channel languages online" in Settings, Freetia TV downloads a public channel directory (a plain request that sends no information about you or your playlists, at most once a week) to work out each channel's language.</p>
   <p>Those servers are run by third parties, who may see your IP address and request details as with any website. Their own privacy policies apply. Freetia TV has no server of its own.</p>
 
   <h2>Export files and diagnostics</h2>

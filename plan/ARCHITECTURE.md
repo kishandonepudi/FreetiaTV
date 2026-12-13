@@ -67,3 +67,4 @@ Paths are relative to the source root. Keep it current when a feature moves.
 | Auto-start on boot (TV only) | `receiver/BootReceiver.kt` → `work/AutoStartWorker.kt`, `core/system/AutoStartAdvisor.kt`, route `AutoStartSetup` | Off by default (store policy) |
 | TV guide | `ui/epg/EpgScreen.kt`, `data/epg/*`, `data/parser/XmltvParser.kt` | Guide settings live in `SettingsPages.kt` "Playlists and guide" |
 | Region / language filter | `data/repository/RegionRules.kt` (`RegionFilter`) | Uses `tvg-country` / `tvg-language` only |
+| Channel languages, language sort | `data/lang/*` (`LanguageRules`, `FeedsParser`, `LanguageDirectory`, `LanguageOrder`, `LanguageSql`, `ListJump`), `work/LanguageDirectoryWorker.kt`, `ui/library/LanguagePicker.kt` | `autoLanguage` is set at sync (`PlaylistSyncer.onSynced`); `AppSession.languageSort` orders Home and Up/Down; paged list uses `LanguageSql` |

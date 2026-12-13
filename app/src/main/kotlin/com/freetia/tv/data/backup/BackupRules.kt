@@ -63,6 +63,9 @@ object SettingRules {
         "hold_left_action" to Text(20, holdActions),
         "hold_right_action" to Text(20, holdActions),
         "language_directory_enabled" to Flag,
+        // 12 codes of 3 letters and separators.
+        "preferred_languages" to Text(48),
+        "channel_sort" to Text(10, setOf("number", "language")),
     )
 
     /** Never in the settings section: secrets (own sections), per-device ids, first-run markers, opt-in analytics. */
@@ -71,7 +74,7 @@ object SettingRules {
         "default_playlist_id", "last_playlist_id", "active_profile_id", "first_run_completed", "default_playlist_seeded",
         "default_playlists_seeded_count", "first_run_pin_setup", "auto_start_setup_shown", "analytics_enabled",
         // A group id is per device; favourites' offer and the directory timestamp are device state.
-        "startup_scope", "favourites_startup_offered", "language_directory_fetched_at", "easy_mode_offered",
+        "startup_scope", "favourites_startup_offered", "language_directory_fetched_at", "easy_mode_offered", "languages_offered",
     )
 
     /** The normalised value, or null when [value] is not allowed for [key] (or the key is unknown). */

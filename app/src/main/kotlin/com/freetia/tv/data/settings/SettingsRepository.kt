@@ -33,6 +33,9 @@ enum class AspectRatioMode : StoredEnum { FIT, FILL, ZOOM, RATIO_16_9, RATIO_4_3
 enum class LockBehavior : StoredEnum { SESSION_UNLOCK, ALWAYS_ASK }
 enum class ColorButton { RED, GREEN, YELLOW, BLUE }
 
+/** NUMBER = playlist order; LANGUAGE = the user's languages first, then the rest by size (`LanguageOrder`). */
+enum class ChannelSort : StoredEnum { NUMBER, LANGUAGE }
+
 /** What holding OK, Left or Right does in the player; a short press keeps its normal job. */
 enum class HoldAction : StoredEnum {
     TOGGLE_FAVOURITE, NEXT_CHANNEL_LIST, EPG, CHANNEL_ACTIONS, FAVOURITES, GROUPS, SEARCH, RECENTS, NONE
@@ -154,6 +157,11 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     /** Owner decision: on by default; a toggle in Playlists and guide turns it off. */
     val languageDirectoryEnabled = pref(K.LANGUAGE_DIRECTORY_ENABLED, true)
     val languageDirectoryFetchedAt = pref(K.LANGUAGE_DIRECTORY_FETCHED_AT, 0L)
+    /** `LanguageOrder.parsePreferred` reads it; empty = none chosen. */
+    val preferredLanguages = pref(K.PREFERRED_LANGUAGES, "")
+    /** Saving "My languages" switches this to LANGUAGE, so it is the default once languages are set. */
+    val channelSort = enumPref(K.CHANNEL_SORT, ChannelSort.NUMBER)
+    val languagesOffered = pref(K.LANGUAGES_OFFERED, false)
 
     // First run
     val firstRunCompleted = pref(K.FIRST_RUN_COMPLETED, false)

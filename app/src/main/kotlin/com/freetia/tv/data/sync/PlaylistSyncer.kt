@@ -32,6 +32,8 @@ class PlaylistSyncer(
     private val http: OkHttpClient,
     private val urls: PlaylistUrlStore,
     private val parser: M3uParser = M3uParser(),
+    /** Runs after a successful download, e.g. to work out channel languages. A failure here never fails the sync. */
+    private val onSynced: suspend (playlistId: Long) -> Unit = {},
 ) {
     private val syncDao = db.playlistSyncDao()
     private val playlistDao = db.playlistDao()
@@ -69,6 +71,13 @@ class PlaylistSyncer(
                 val body = response.body ?: throw IOException("Empty response")
                 if (body.contentLength() > MAX_PLAYLIST_BYTES) throw IOException(TOO_BIG)
                 val result = apply(playlist.id, CappedInputStream(body.byteStream(), MAX_PLAYLIST_BYTES))
+                try {
+                    onSynced(playlist.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Languages are a convenience; the channels are already saved.
+                }
                 playlistDao.markUpdateSuccess(playlist.id)
                 SyncEvents.succeeded(playlist.id)
                 if (result.added > 0 || result.removed > 0) {
