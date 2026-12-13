@@ -93,6 +93,7 @@ class FreetiaApp : Application(), ImageLoaderFactory {
         // Before the image loader opens its logo cache; see CacheManager.clearAtStartup.
         cacheManager.clearAtStartup(appScope)
         cacheManager.mirrorSettings(settings, appScope)
+        com.freetia.tv.core.system.WakeLauncher.register(this)
         appScope.launch {
             DefaultPlaylistSeeder(playlistRepository, settings).seedIfNeeded()
             PlaylistRefreshWorker.enqueueStartup(this@FreetiaApp)

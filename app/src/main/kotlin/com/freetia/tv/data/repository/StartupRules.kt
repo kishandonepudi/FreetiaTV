@@ -52,6 +52,27 @@ object StartupRules {
         return channels.firstOrNull()
     }
 
+    /**
+     * The list the user asked to open at start, or the playlist when that list is gone or empty (a deleted group,
+     * no favourites yet), so startup never lands on a blank player.
+     */
+    fun scopeOrFallback(wanted: ChannelScope, listed: List<ChannelEntity>): ChannelScope =
+        if (wanted != ChannelScope.Playlist && listed.isEmpty()) ChannelScope.Playlist else wanted
+
+    /** One key per row of the "Open at start" choice: a playlist, Favourites or a group. */
+    fun choiceKey(storedScope: String, playlistId: Long): String =
+        when (val scope = ChannelScope.decode(storedScope)) {
+            ChannelScope.Playlist -> "$PLAYLIST_KEY$playlistId"
+            else -> scope.encode()
+        }
+
+    /** The scope to store and, for a playlist row, the playlist to make the startup playlist. */
+    fun parseChoice(key: String): Pair<ChannelScope, Long?> =
+        if (key.startsWith(PLAYLIST_KEY)) ChannelScope.Playlist to (key.removePrefix(PLAYLIST_KEY).toLongOrNull() ?: 0L)
+        else ChannelScope.decode(key) to null
+
+    private const val PLAYLIST_KEY = "playlist:"
+
     /** Moves the matching item by [delta] places; unchanged at either end or when nothing matches. */
     fun <T> move(list: List<T>, delta: Int, matches: (T) -> Boolean): List<T> {
         val from = list.indexOfFirst(matches)

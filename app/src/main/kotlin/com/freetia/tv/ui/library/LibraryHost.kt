@@ -8,6 +8,7 @@ import com.freetia.tv.FreetiaApp
 import com.freetia.tv.core.safety.ChannelFilter
 import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.model.PlaylistEntity
+import com.freetia.tv.data.repository.ChannelScope
 import com.freetia.tv.data.repository.RegionFilter
 import com.freetia.tv.data.repository.RegionRules
 import com.freetia.tv.data.repository.StartupRules
@@ -43,6 +44,19 @@ object LibraryStartup {
         }
         val visible = ChannelFilter.visible(dao.getByPlaylist(playlist.id), childSafe, hideDead)
         return StartupRules.startupChannel(visible, resume, playlist.lastChannelId, playlist.lastChannelNumber)
+    }
+
+    /** The visible channels of a favourites or group scope for the active profile; empty for the playlist scope. */
+    suspend fun scopeChannels(app: FreetiaApp, scope: ChannelScope): List<ChannelEntity> {
+        val childSafe = app.settings.childSafeMode.get()
+        val hideDead = app.settings.hideDeadStreams.get()
+        val all = when (scope) {
+            ChannelScope.Playlist -> return emptyList()
+            ChannelScope.Favourites ->
+                app.database.favouriteDao().observeFavouriteChannels(app.settings.activeProfileId.get(), childSafe).first()
+            is ChannelScope.Group -> app.database.groupDao().getGroupChannels(scope.id)
+        }
+        return ChannelFilter.visible(all, childSafe, hideDead)
     }
 
     /** True once [playlist] has channels to show, false if it failed or nothing will fetch it, null while unsure. */
@@ -119,8 +133,18 @@ fun LibraryHost(nav: Navigator, session: AppSession, started: MutableState<Boole
         }
         if (chosen == null) return@LaunchedEffect
 
+        // A stale choice (deleted group, no favourites left) quietly becomes the playlist, never a blank player.
+        val wanted = ChannelScope.decode(s.startupScope.get())
+        val listed = LibraryStartup.scopeChannels(app, wanted)
+        val scope = StartupRules.scopeOrFallback(wanted, listed)
+        session.setChannelScope(scope)
+
         if (offerRegionPicker(chosen)) return@LaunchedEffect
-        if (!app.settings.openPlayerOnStartup.get()) return@LaunchedEffect
-        LibraryStartup.channelFor(app, chosen)?.let { if (!nav.canGoBack) nav.play(it.id) }
+        if (!s.openPlayerOnStartup.get()) return@LaunchedEffect
+        val first = if (scope == ChannelScope.Playlist) LibraryStartup.channelFor(app, chosen) else {
+            val resume = chosen.resumeLastChannel && s.resumeLastChannel.get()
+            StartupRules.startupChannel(listed, resume, chosen.lastChannelId, 0)
+        }
+        first?.let { if (!nav.canGoBack) nav.play(it.id) }
     }
 }

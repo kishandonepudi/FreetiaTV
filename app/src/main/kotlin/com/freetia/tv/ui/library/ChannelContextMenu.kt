@@ -52,6 +52,7 @@ fun ChannelActionRows(channel: ChannelEntity, onDone: () -> Unit, firstRow: Modi
     val app = LocalContext.current.applicationContext as FreetiaApp
     val scope = rememberCoroutineScope()
     val toast = LocalBrandToast.current
+    val session = LocalAppSession.current
     val safety = rememberSafetyActions()
     val library = remember { LibraryRepository(app.database, app.settings) }
     val favouriteIds by remember { library.favouriteIds() }.collectAsState(initial = emptySet())
@@ -80,6 +81,7 @@ fun ChannelActionRows(channel: ChannelEntity, onDone: () -> Unit, firstRow: Modi
                 val now = library.toggleFavourite(channel.id)
                 toast.show(if (now) "${channel.name} added to favourites" else "${channel.name} removed from favourites")
                 onDone()
+                if (now) session.onFavouriteAdded()
             }
         },
         modifier = firstRow, showChevron = false,
@@ -100,13 +102,16 @@ fun ChannelActionRows(channel: ChannelEntity, onDone: () -> Unit, firstRow: Modi
 
 @Composable
 private fun GroupPickerDialog(channel: ChannelEntity, library: LibraryRepository, onDismiss: () -> Unit) {
+    val session = LocalAppSession.current
+    // Held until this dialog closes, so the startup question never stacks on top of it.
+    var created by remember { mutableStateOf<Pair<Long, String>?>(null) }
     val scope = rememberCoroutineScope()
     val groups by remember { library.observeGroups() }.collectAsState(initial = emptyList())
     var member by remember { mutableStateOf<Set<Long>>(emptySet()) }
     var creating by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(channel.id) { member = library.groupsContaining(channel.id).map { it.id }.toSet() }
 
-    BrandDialog(title = "Add to group", onDismiss = onDismiss, dismissLabel = "Done", hints = listOf("OK" to "Add or remove", "Back" to "Done")) {
+    BrandDialog(title = "Add to group", onDismiss = { onDismiss(); offerCreated(session, created) }, dismissLabel = "Done", hints = listOf("OK" to "Add or remove", "Back" to "Done")) {
         LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(groups, key = { it.id }) { g ->
                 SettingActionRow(
@@ -132,6 +137,7 @@ private fun GroupPickerDialog(channel: ChannelEntity, library: LibraryRepository
                     val id = library.createGroup(name)
                     library.setInGroup(id, channel.id, true)
                     member = member + id
+                    created = id to name.trim()
                     creating = false
                 }
             },
@@ -180,5 +186,11 @@ fun PlayerLibraryRows(channel: ChannelEntity, onClose: () -> Unit) {
             onManage = { switching = false; onClose(); nav.push(com.freetia.tv.ui.nav.Route.Playlists) },
             onDismiss = { switching = false },
         )
+    }
+}
+
+private fun offerCreated(session: com.freetia.tv.ui.nav.AppSession, created: Pair<Long, String>?) {
+    created?.let { (id, name) ->
+        session.offerStartup(com.freetia.tv.ui.nav.StartupOffer(com.freetia.tv.data.repository.ChannelScope.Group(id), null, name))
     }
 }

@@ -36,6 +36,7 @@ import com.freetia.tv.ui.AddPlaylistScreen
 import com.freetia.tv.ui.BrandSplash
 import com.freetia.tv.ui.ChannelListScreen
 import com.freetia.tv.ui.PAGING_THRESHOLD
+import com.freetia.tv.ui.StartupOfferDialog
 import com.freetia.tv.ui.player.PlayerScreen
 import com.freetia.tv.ui.components.BrandToastHost
 import com.freetia.tv.ui.components.VersionStamp
@@ -175,6 +176,7 @@ fun FreetiaNavHost(nav: Navigator, session: AppSession) {
             SystemHost(nav)
             AppUpdateHost(held = fullBleed)
             if (!fullBleed) VersionStamp()
+            StartupOfferDialog(nav, session)
             BrandToastHost(session.toast)
         }
     }
