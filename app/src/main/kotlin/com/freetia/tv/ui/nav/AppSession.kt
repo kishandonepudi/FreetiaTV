@@ -10,6 +10,7 @@ import com.freetia.tv.core.safety.ChannelFilter
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.model.PlaylistEntity
+import com.freetia.tv.data.repository.ChannelScope
 import com.freetia.tv.data.repository.StartupRules
 import com.freetia.tv.ui.components.BrandToastState
 import kotlinx.coroutines.CoroutineScope
@@ -78,6 +79,48 @@ class AppSession(
     /** Last channel shown in the player, so the list can restore focus to it. */
     var lastWatchedChannelId: Long? by mutableStateOf(null)
 
+    private val _channelScope = MutableStateFlow<ChannelScope>(ChannelScope.Playlist)
+
+    /**
+     * The list the player steps through and the guide shows (playlist, favourites or a group). Starts from the
+     * Startup setting; a change in the player lasts for this session only.
+     */
+    val channelScope: StateFlow<ChannelScope> = _channelScope
+
+    init {
+        scope.launch { _channelScope.value = ChannelScope.decode(app.settings.startupScope.get()) }
+    }
+
+    fun setChannelScope(value: ChannelScope) { _channelScope.value = value }
+
+    private val _startupOffer = MutableStateFlow<StartupOffer?>(null)
+
+    /** A pending "Open this when Freetia starts?" question; a host dialog shows it and calls accept or dismiss. */
+    val startupOffer: StateFlow<StartupOffer?> = _startupOffer
+
+    fun offerStartup(offer: StartupOffer) { _startupOffer.value = offer }
+
+    /** Asked once, the first time a favourite is added; later favourites never ask again. */
+    fun onFavouriteAdded() {
+        app.appScope.launch {
+            val s = app.settings
+            if (s.favouritesStartupOffered.get() || s.startupScope.get() == ChannelScope.Favourites.encode()) return@launch
+            s.favouritesStartupOffered.set(true)
+            offerStartup(StartupOffer(ChannelScope.Favourites, playlistId = null, label = "Favourites"))
+        }
+    }
+
+    fun acceptStartupOffer() {
+        val offer = _startupOffer.value ?: return
+        _startupOffer.value = null
+        app.appScope.launch {
+            app.settings.startupScope.set(offer.scope.encode())
+            offer.playlistId?.let { app.settings.defaultPlaylistId.set(it) }
+        }
+    }
+
+    fun dismissStartupOffer() { _startupOffer.value = null }
+
     /**
      * Switches the source shown by Home and the player without leaving the player (§3.1 "Switching"). A user's
      * choice is [remember]ed so it reopens next start; the startup fallback passes false, so one failed load does not
@@ -127,5 +170,8 @@ private fun <T> Flow<T>.settle(ms: Long = 300): Flow<T> = flow {
     var first = true
     emitAll(debounce { if (first) { first = false; 0L } else ms })
 }
+
+/** [playlistId] is set for a playlist offer, which also makes it the startup playlist. */
+data class StartupOffer(val scope: ChannelScope, val playlistId: Long?, val label: String)
 
 val LocalAppSession =staticCompositionLocalOf<AppSession> { error("No AppSession provided") }

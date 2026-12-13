@@ -10,11 +10,18 @@ object PreferencesKeys {
     val AUTO_START_ON_TV = booleanPreferencesKey("auto_start_on_tv")
     val RESUME_LAST_CHANNEL = booleanPreferencesKey("resume_last_channel")
     val ACTIVE_PROFILE_ID = longPreferencesKey("active_profile_id")
+    /** ChannelScope.encode(): which channel list (playlist, favourites, a group) opens at start. */
+    val STARTUP_SCOPE = stringPreferencesKey("startup_scope")
+    /** Favourites are offered as the startup list once, when the first one is added. */
+    val FAVOURITES_STARTUP_OFFERED = booleanPreferencesKey("favourites_startup_offered")
 
     // Display settings
     val THEME_MODE = stringPreferencesKey("theme_mode")
     val TEXT_SIZE = intPreferencesKey("text_size")
     val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
+    /** One switch for older viewers: bigger text, high contrast, slower timeouts, longer holds, exit question. */
+    val EASY_MODE = booleanPreferencesKey("easy_mode")
+    val EASY_MODE_OFFERED = booleanPreferencesKey("easy_mode_offered")
     val OSD_TIMEOUT_SECONDS = intPreferencesKey("osd_timeout_seconds")
 
     // Playback settings
@@ -47,6 +54,11 @@ object PreferencesKeys {
     val COLOR_BUTTON_YELLOW = stringPreferencesKey("color_button_yellow")
     val COLOR_BUTTON_BLUE = stringPreferencesKey("color_button_blue")
 
+    // Long-press shortcuts in the player
+    val HOLD_OK_ACTION = stringPreferencesKey("hold_ok_action")
+    val HOLD_LEFT_ACTION = stringPreferencesKey("hold_left_action")
+    val HOLD_RIGHT_ACTION = stringPreferencesKey("hold_right_action")
+
     // Safety
     val CHILD_SAFE_MODE = booleanPreferencesKey("child_safe_mode")
     val PIN_HASH = stringPreferencesKey("pin_hash")
@@ -78,6 +90,9 @@ object PreferencesKeys {
     // Region and content
     val SELECTED_REGION = stringPreferencesKey("selected_region")
     val HIDDEN_DEAD_STREAMS = booleanPreferencesKey("hidden_dead_streams")
+    /** Look up channel languages in the public channel directory (no user data is sent). */
+    val LANGUAGE_DIRECTORY_ENABLED = booleanPreferencesKey("language_directory_enabled")
+    val LANGUAGE_DIRECTORY_FETCHED_AT = longPreferencesKey("language_directory_fetched_at")
 
     // First run
     val FIRST_RUN_COMPLETED = booleanPreferencesKey("first_run_completed")

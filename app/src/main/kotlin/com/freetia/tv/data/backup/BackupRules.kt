@@ -11,6 +11,7 @@ object SettingRules {
     data class Text(val maxLength: Int, val allowed: Set<String>? = null) : Rule
 
     private val colorActions = setOf("favourites", "search", "epg", "settings", "playlists", "recents", "groups", "none")
+    private val holdActions = com.freetia.tv.data.settings.HoldAction.entries.map { it.storage }.toSet()
 
     val rules: Map<String, Rule> = mapOf(
         "open_player_on_startup" to Flag,
@@ -19,6 +20,7 @@ object SettingRules {
         "theme_mode" to Text(10, setOf("dark", "light", "system")),
         "text_size" to Whole(50..200),
         "high_contrast" to Flag,
+        "easy_mode" to Flag,
         "osd_timeout_seconds" to Whole(1..60),
         "buffer_mode" to Text(16, setOf("low_latency", "balanced", "stable", "custom")),
         "buffer_min_ms" to Whole(1_000..120_000),
@@ -57,6 +59,10 @@ object SettingRules {
         "epg_days" to Whole(1..14),
         "selected_region" to Text(64),
         "hidden_dead_streams" to Flag,
+        "hold_ok_action" to Text(20, holdActions),
+        "hold_left_action" to Text(20, holdActions),
+        "hold_right_action" to Text(20, holdActions),
+        "language_directory_enabled" to Flag,
     )
 
     /** Never in the settings section: secrets (own sections), per-device ids, first-run markers, opt-in analytics. */
@@ -64,6 +70,8 @@ object SettingRules {
         "pin_hash", "recovery_code_hash", "recovery_question", "recovery_answer_hash", "epg_source_url",
         "default_playlist_id", "last_playlist_id", "active_profile_id", "first_run_completed", "default_playlist_seeded",
         "default_playlists_seeded_count", "first_run_pin_setup", "auto_start_setup_shown", "analytics_enabled",
+        // A group id is per device; favourites' offer and the directory timestamp are device state.
+        "startup_scope", "favourites_startup_offered", "language_directory_fetched_at", "easy_mode_offered",
     )
 
     /** The normalised value, or null when [value] is not allowed for [key] (or the key is unknown). */

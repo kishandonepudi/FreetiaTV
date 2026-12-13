@@ -96,7 +96,10 @@ data class ChannelEntity(
     val preferredAudioTrack: String = "",
     val preferredAudioLanguage: String = "",
     val isCaptionsEnabled: Boolean = false,
-    val lastPlayPosition: Long = 0
+    val lastPlayPosition: Long = 0,
+    /** ISO 639-3 codes (';'-joined) worked out at sync time from tags, names and the channel directory. */
+    @ColumnInfo(defaultValue = "")
+    val autoLanguage: String = "",
 )
 
 @Entity(
@@ -323,6 +326,38 @@ data class PlaylistHealthCheckEntity(
     val isHealthy: Boolean = true,
     val lastCheckTime: Long = System.currentTimeMillis(),
     val errorMessage: String = ""
+)
+
+/** Languages per directory channel id (lower-case tvg-id without the feed suffix); refreshed in the background. */
+@Entity(tableName = "language_directory")
+data class LanguageDirectoryEntity(
+    @PrimaryKey
+    val tvgId: String,
+    /** ISO 639-3 codes joined with ';'. */
+    val languages: String,
+)
+
+/**
+ * A guide match the user picked by hand. Keyed by playlist and [channelKey] (tvg-id, else the channel name), not by
+ * channel row id, because a playlist refresh replaces the rows.
+ */
+@Entity(
+    tableName = "epg_overrides",
+    foreignKeys = [ForeignKey(
+        entity = PlaylistEntity::class,
+        parentColumns = ["id"],
+        childColumns = ["playlistId"],
+        onDelete = ForeignKey.CASCADE
+    )],
+    indices = [Index(value = ["playlistId", "channelKey"], unique = true)]
+)
+data class EpgOverrideEntity(
+    @PrimaryKey(autoGenerate = true)
+    val id: Long = 0,
+    val playlistId: Long,
+    val channelKey: String,
+    /** The XMLTV channel id to use for this channel. */
+    val epgChannelId: String,
 )
 
 class Converters {

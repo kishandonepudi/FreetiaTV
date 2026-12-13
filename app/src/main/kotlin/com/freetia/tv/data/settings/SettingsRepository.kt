@@ -33,6 +33,11 @@ enum class AspectRatioMode : StoredEnum { FIT, FILL, ZOOM, RATIO_16_9, RATIO_4_3
 enum class LockBehavior : StoredEnum { SESSION_UNLOCK, ALWAYS_ASK }
 enum class ColorButton { RED, GREEN, YELLOW, BLUE }
 
+/** What holding OK, Left or Right does in the player; a short press keeps its normal job. */
+enum class HoldAction : StoredEnum {
+    TOGGLE_FAVOURITE, NEXT_CHANNEL_LIST, EPG, CHANNEL_ACTIONS, FAVOURITES, GROUPS, SEARCH, RECENTS, NONE
+}
+
 /** What a remote colour button opens (§2). */
 enum class ColorAction : StoredEnum { FAVOURITES, SEARCH, EPG, SETTINGS, PLAYLISTS, RECENTS, GROUPS, NONE }
 
@@ -59,12 +64,18 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     val autoStartOnTv = pref(K.AUTO_START_ON_TV, false)
     val resumeLastChannel = pref(K.RESUME_LAST_CHANNEL, true)
     val activeProfileId = pref(K.ACTIVE_PROFILE_ID, DEFAULT_PROFILE_ID)
+    /** ChannelScope.encode(); "playlist" keeps the playlist rules above. */
+    val startupScope = pref(K.STARTUP_SCOPE, "playlist")
+    val favouritesStartupOffered = pref(K.FAVOURITES_STARTUP_OFFERED, false)
 
     // Display
     val themeMode = enumPref(K.THEME_MODE, ThemeMode.DARK)
     /** Percent of the base type scale. */
     val textSizePercent = pref(K.TEXT_SIZE, 100)
     val highContrast = pref(K.HIGH_CONTRAST, false)
+    val easyMode = pref(K.EASY_MODE, false)
+    /** First-run question asked once. */
+    val easyModeOffered = pref(K.EASY_MODE_OFFERED, false)
     val osdTimeoutSeconds = pref(K.OSD_TIMEOUT_SECONDS, 5)
 
     // Playback
@@ -101,6 +112,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     val colorGreen = enumPref(K.COLOR_BUTTON_GREEN, ColorAction.SEARCH)
     val colorYellow = enumPref(K.COLOR_BUTTON_YELLOW, ColorAction.EPG)
     val colorBlue = enumPref(K.COLOR_BUTTON_BLUE, ColorAction.SETTINGS)
+    val holdOk = enumPref(K.HOLD_OK_ACTION, HoldAction.TOGGLE_FAVOURITE)
+    val holdLeft = enumPref(K.HOLD_LEFT_ACTION, HoldAction.NEXT_CHANNEL_LIST)
+    val holdRight = enumPref(K.HOLD_RIGHT_ACTION, HoldAction.EPG)
 
     // Safety (hashes come from EncryptionManager.hash; empty = not set)
     val childSafeMode = pref(K.CHILD_SAFE_MODE, false)
@@ -137,6 +151,9 @@ class SettingsRepository(private val store: DataStore<Preferences>) {
     /** Region code from the first-run picker; empty = all regions. */
     val selectedRegion = pref(K.SELECTED_REGION, "")
     val hideDeadStreams = pref(K.HIDDEN_DEAD_STREAMS, false)
+    /** Owner decision: on by default; a toggle in Playlists and guide turns it off. */
+    val languageDirectoryEnabled = pref(K.LANGUAGE_DIRECTORY_ENABLED, true)
+    val languageDirectoryFetchedAt = pref(K.LANGUAGE_DIRECTORY_FETCHED_AT, 0L)
 
     // First run
     val firstRunCompleted = pref(K.FIRST_RUN_COMPLETED, false)

@@ -34,7 +34,7 @@ interface ChannelDao {
 
     @Query("""
         SELECT id, number, name, groupTitle, tvgCountry, tvgLanguage, tvgId, epgChannelId, isAdult, isMarkedAdult,
-        isDead, catchup, catchupEnabled, catchupDays
+        isDead, catchup, catchupEnabled, catchupDays, autoLanguage
         FROM channels WHERE playlistId = :playlistId ORDER BY number ASC, name ASC
     """)
     fun observeRefs(playlistId: Long): Flow<List<ChannelRef>>
@@ -184,6 +184,7 @@ data class ChannelRef(
     val catchup: String = "",
     val catchupEnabled: Boolean = false,
     val catchupDays: Int = 0,
+    val autoLanguage: String = "",
 )
 
 /** Only the columns the XMLTV importer matches on. */
