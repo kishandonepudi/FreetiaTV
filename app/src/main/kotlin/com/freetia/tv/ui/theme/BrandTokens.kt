@@ -77,3 +77,9 @@ val HighContrastBrand = DefaultBrand.copy(
 )
 
 val LocalBrand = staticCompositionLocalOf { DefaultBrand }
+
+/** Easy mode: bigger targets, plainer hints and a confirmed exit. */
+val LocalEasyMode = staticCompositionLocalOf { false }
+
+/** False on phones and tablets, where remote-key hints ("OK", "Hold") make no sense. */
+val LocalIsTv = staticCompositionLocalOf { true }

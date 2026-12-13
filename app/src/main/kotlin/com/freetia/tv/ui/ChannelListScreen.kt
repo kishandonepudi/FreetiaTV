@@ -88,6 +88,9 @@ import com.freetia.tv.data.model.PlaylistEntity
 import com.freetia.tv.playback.PlayerFactory
 import com.freetia.tv.ui.theme.BrandColors
 import com.freetia.tv.ui.theme.LocalBrand
+import com.freetia.tv.ui.theme.LocalEasyMode
+import com.freetia.tv.ui.theme.LocalIsTv
+import com.freetia.tv.ui.components.visibleHints
 import com.freetia.tv.data.repository.LibraryRepository
 import com.freetia.tv.data.repository.RegionFilter
 import com.freetia.tv.ui.library.ChannelContextMenu
@@ -264,8 +267,11 @@ fun ChannelListScreen(
                 noChannels -> HintBar("OK" to "Add playlist", backHint)
                 wide -> HintBar(
                     "OK" to "Watch", "Hold OK" to "Actions", "←→" to "Categories", "↑↓" to "Browse", backHint,
+                    touchText = TOUCH_HINT,
                 )
-                else -> HintBar("OK" to "Watch", "↑↓" to "Browse", "Hold" to "Actions", "Back ×2" to "Exit")
+                else -> HintBar(
+                    "OK" to "Watch", "↑↓" to "Browse", "Hold" to "Actions", "Back ×2" to "Exit", touchText = TOUCH_HINT,
+                )
             }
         }
     }
@@ -756,7 +762,7 @@ internal fun ChannelRow(
         color = if (focused) Color.Transparent else brand.tintSubtle,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 52.dp)
+            .heightIn(min = if (LocalEasyMode.current) 68.dp else 52.dp)
             .then(longPressModifier)
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .then(if (focused) Modifier.background(brand.focusGradient, shape) else Modifier)
@@ -1029,6 +1035,8 @@ private fun emptyChannelsMessage(playlist: PlaylistEntity): String = when {
     else -> "There are no channels to show in this playlist. Add another playlist to keep watching."
 }
 
+private const val TOUCH_HINT = "Tap to watch. Touch and hold for options."
+
 @Composable
 private fun EmptyState(text: String, onAddPlaylist: () -> Unit) {
     val brand = LocalBrand.current
@@ -1045,7 +1053,11 @@ private fun EmptyState(text: String, onAddPlaylist: () -> Unit) {
             modifier = Modifier.widthIn(max = 520.dp),
         )
         Spacer(Modifier.height(24.dp))
-        PillButton("Add playlist", onClick = onAddPlaylist, primary = true, modifier = Modifier.focusRequester(button))
+        // The one action on an empty screen: large and filled so it reads as primary on a tablet and from a sofa.
+        PillButton(
+            "Add playlist", onClick = onAddPlaylist, primary = true,
+            modifier = Modifier.defaultMinSize(minWidth = 240.dp, minHeight = 64.dp).focusRequester(button),
+        )
     }
     LaunchedEffect(Unit) {
         withFrameNanos { }
@@ -1082,14 +1094,25 @@ private fun KeyCap(key: String) {
 // FlowRow so phones wrap the hints onto a second line instead of clipping them; on TV they fit on one line.
 @kotlin.OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HintBar(vararg hints: Pair<String, String>, modifier: Modifier = Modifier) {
+fun HintBar(
+    vararg hints: Pair<String, String>,
+    modifier: Modifier = Modifier,
+    /** Wording for touch devices; without it a touch device shows no bar rather than keys it does not have. */
+    touchText: String? = null,
+) {
     val brand = LocalBrand.current
+    val isTv = LocalIsTv.current
+    if (!isTv) {
+        if (touchText != null) Text(touchText, modifier, fontSize = 13.sp, color = brand.textMuted)
+        return
+    }
+    val shown = visibleHints(hints.toList(), isTv, LocalEasyMode.current)
     FlowRow(
         modifier,
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        hints.forEach { (key, action) ->
+        shown.forEach { (key, action) ->
             Row(Modifier.align(Alignment.CenterVertically), verticalAlignment = Alignment.CenterVertically) {
                 KeyCap(key)
                 Spacer(Modifier.width(6.dp))

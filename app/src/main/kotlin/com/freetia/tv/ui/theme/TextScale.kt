@@ -19,5 +19,8 @@ enum class TextSize(val label: String, val percent: Int) {
  * The font scale to apply: the system accessibility scale times the app's own choice, so both are honoured.
  * Capped so one extreme combination cannot make the UI unusable.
  */
-fun effectiveFontScale(systemFontScale: Float, percent: Int): Float =
-    (systemFontScale * percent / 100f).coerceIn(0.5f, 3f)
+fun effectiveFontScale(systemFontScale: Float, percent: Int, easyMode: Boolean = false): Float =
+    (systemFontScale * percent / 100f * (if (easyMode) EASY_TEXT_BOOST else 1f)).coerceIn(0.5f, 3f)
+
+/** Easy mode adds 30% on top of the chosen text size, so seniors do not have to find the text size setting. */
+const val EASY_TEXT_BOOST = 1.3f

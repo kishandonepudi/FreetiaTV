@@ -10,7 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import com.freetia.tv.core.util.DeviceDetector
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -64,27 +66,34 @@ fun FreetiaTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     highContrast: Boolean = false,
     textSizePercent: Int = 100,
+    easyMode: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val brand = if (highContrast) HighContrastBrand else DefaultBrand
-    val colorScheme = remember(darkTheme, highContrast) {
-        if (darkTheme || highContrast) darkScheme(brand) else LightColorScheme
+    // Easy mode implies the high-contrast palette and its 4 dp focus border.
+    val strong = highContrast || easyMode
+    val brand = if (strong) HighContrastBrand else DefaultBrand
+    val colorScheme = remember(darkTheme, strong) {
+        if (darkTheme || strong) darkScheme(brand) else LightColorScheme
     }
+    val context = LocalContext.current
+    val isTv = remember(context) { DeviceDetector.isTV(context) }
     val view = LocalView.current
     if (!view.isInEditMode) {
         // Bar colour comes from the window theme (colorPrimaryDark); window.statusBarColor is deprecated on API 35.
         SideEffect {
             val window = (view.context as Activity).window
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme && !highContrast
+            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme && !strong
         }
     }
 
     // Scales every sp (typography and fixed sizes alike) on top of the system font scale; rows size to content.
     val systemDensity = LocalDensity.current
-    val density = remember(systemDensity, textSizePercent) {
-        Density(systemDensity.density, effectiveFontScale(systemDensity.fontScale, textSizePercent))
+    val density = remember(systemDensity, textSizePercent, easyMode) {
+        Density(systemDensity.density, effectiveFontScale(systemDensity.fontScale, textSizePercent, easyMode))
     }
-    CompositionLocalProvider(LocalBrand provides brand, LocalDensity provides density) {
+    CompositionLocalProvider(
+        LocalBrand provides brand, LocalDensity provides density, LocalEasyMode provides easyMode, LocalIsTv provides isTv,
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = Typography,

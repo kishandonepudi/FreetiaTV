@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.freetia.tv.ui.theme.LocalBrand
+import com.freetia.tv.ui.theme.LocalEasyMode
 
 /**
  * Brand focus container (§6): focused = white fill, 2dp white border, scale 1.03 over a 150 ms tween.
@@ -79,7 +80,7 @@ fun FocusPill(
         onClick = onClick,
         enabled = enabled,
         unfocusedColor = if (primary) brand.selectedTint else brand.tintChip,
-        modifier = modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier.defaultMinSize(minHeight = if (LocalEasyMode.current) 60.dp else 48.dp),
     ) { focused ->
         val color = when {
             focused -> brand.ink

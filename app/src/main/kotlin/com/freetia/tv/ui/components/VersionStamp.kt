@@ -1,6 +1,9 @@
 package com.freetia.tv.ui.components
 
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,6 +28,8 @@ fun BoxScope.VersionStamp() {
         // Screen readers skip it; Settings > About announces the version.
         modifier = Modifier
             .align(Alignment.BottomEnd)
+            // The host sits outside the safe-drawing padding, so the stamp must clear the gesture/nav bar itself.
+            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(end = 24.dp, bottom = 8.dp)
             .clearAndSetSemantics {},
     )
