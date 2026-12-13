@@ -81,14 +81,9 @@ class EpgImporter(private val app: FreetiaApp) {
         shouldDefer: () -> Boolean,
     ): EpgOutcome {
         val channels = db.channelDao().getEpgMatchRows(playlist.id)
-        val byTvg = HashMap<String, MutableList<EpgMatchRow>>()
-        val byName = HashMap<String, MutableList<EpgMatchRow>>()
-        for (c in channels) {
-            val key = c.tvgId.ifBlank { c.epgChannelId }
-            if (key.isNotBlank()) byTvg.getOrPut(EpgMatch.normalizeId(key)) { ArrayList() } += c
-            else EpgMatch.normalizeName(c.tvgName.ifBlank { c.name }).takeIf { it.isNotEmpty() }
-                ?.let { byName.getOrPut(it) { ArrayList() } += c }
-        }
+        // Overrides are read on every import, so a manual pick survives playlist refreshes and re-downloads.
+        val index = EpgMatchIndex(channels, db.epgOverrideDao().forPlaylist(playlist.id))
+        val channelList = XmltvChannelList(app.filesDir, playlist.id)
 
         val existing = dao.getEpgChannelsForPlaylist(playlist.id).associateBy { it.channelId }
         val claimed = HashSet<Long>()
@@ -128,12 +123,13 @@ class EpgImporter(private val app: FreetiaApp) {
             }.also { primaryRow[xmltvId] = it }
         }
 
-        val result =
+        val listWriter = channelList.openWriter()
+        val result = try {
             XmltvParser().parse(
                 input,
                 onChannel = { x ->
-                    val found = byTvg[EpgMatch.normalizeId(x.id)]
-                        ?: byName[EpgMatch.normalizeName(x.displayName)]
+                    listWriter.add(x.id, x.displayName)
+                    val found = index.match(x.id, x.displayName)
                     if (found != null) matches[x.id] = found
                 },
                 onProgramme = { p ->
@@ -149,6 +145,14 @@ class EpgImporter(private val app: FreetiaApp) {
                     }
                 },
             )
+        } catch (e: Throwable) {
+            listWriter.close()
+            channelList.discard()
+            throw e
+        }
+        listWriter.close()
+        // A truncated run would hide channels the picker should offer, so only a complete list replaces the old one.
+        if (result is ParseResult.Error) channelList.discard() else channelList.commit()
 
         if (deferred) return EpgOutcome.Deferred
         if (result is ParseResult.Error && primaryRow.isEmpty()) return EpgOutcome.Failed

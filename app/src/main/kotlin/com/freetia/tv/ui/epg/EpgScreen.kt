@@ -1,5 +1,6 @@
 package com.freetia.tv.ui.epg
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -47,7 +48,21 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.text.input.KeyboardType
+import com.freetia.tv.data.backup.EpgSourceUrl
+import com.freetia.tv.data.backup.UrlRules
+import com.freetia.tv.data.epg.EpgMatchFixer
+import com.freetia.tv.data.epg.EpgOverrideRules
+import com.freetia.tv.data.epg.FixResult
+import com.freetia.tv.data.repository.ChannelScope
+import com.freetia.tv.data.repository.LibraryRepository
+import com.freetia.tv.ui.settings.TextPromptDialog
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -130,14 +145,25 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
         }
     }
 
-    val filtered = remember(all, region, childSafe, hideDead) {
+    val library = remember { LibraryRepository(app.database, app.settings) }
+    val fixer = remember { EpgMatchFixer(app) }
+    val channelScope by session.channelScope.collectAsState()
+    val groups by remember { library.observeGroups() }.collectAsState(initial = emptyList())
+    val scopeIds by remember(channelScope) { scopeIdsFlow(channelScope, library, app) }.collectAsState(initial = null)
+    val scopeReady = channelScope == ChannelScope.Playlist || scopeIds?.scope == channelScope
+    val scopeName = scopeLabel(channelScope, groups)
+    var guideTick by remember { mutableStateOf(0) }
+
+    val filtered = remember(all, region, childSafe, hideDead, scopeIds, scopeReady) {
         val rf = RegionFilter.decode(region)
-        ChannelFilter.visible(all.orEmpty(), childSafe, hideDead).filter { rf.matches(it.tvgCountry, it.tvgLanguage) }
+        val visible = ChannelFilter.visible(all.orEmpty(), childSafe, hideDead).filter { rf.matches(it.tvgCountry, it.tvgLanguage) }
+        val ids = scopeIds?.ids
+        if (!scopeReady) emptyList() else if (ids == null) visible else visible.filter { it.id in ids }
     }
-    val guide by produceState<Map<Long, String>?>(null, filtered, playlist?.epgLastUpdateTime) {
+    val guide by produceState<Map<Long, String>?>(null, filtered, playlist?.epgLastUpdateTime, guideTick) {
         value = repo.guideIds(filtered.map { it.id })
     }
-    val rows = remember(filtered, guide) { guide?.let { g -> filtered.filter { it.id in g } } }
+    val rows = remember(filtered, guide, scopeReady) { if (!scopeReady) null else guide?.let { g -> filtered.filter { it.id in g } } }
     val hasSource by produceState(true, playlist) {
         val p = playlist
         value = p == null || app.playlistRepository.effectiveEpgUrl(p).isNotBlank() || app.settings.epgSourceUrl.get().isNotBlank()
@@ -152,14 +178,48 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
     val gridFocus = remember { FocusRequester() }
     val listState = rememberLazyListState()
 
+    // 0 closed, 1 options, 2 fix-this-channel picker.
+    var panel by rememberSaveable { mutableStateOf(0) }
+    var fixTarget by remember { mutableStateOf<ChannelRef?>(null) }
+    var linkEditing by remember { mutableStateOf<String?>(null) }
+    BackHandler(enabled = panel != 0) { panel = if (panel == 2) 1 else 0 }
+    // The grid cell regains focus when the panel closes, so D-pad browsing carries on where it stopped.
+    LaunchedEffect(panel) { if (panel == 0) runCatching { gridFocus.requestFocus() } }
+
+    fun jumpToNow() {
+        windowStart = EpgFormat.floorHalfHour(System.currentTimeMillis()) - EpgFormat.HALF_HOUR
+        selTime = System.currentTimeMillis()
+        runCatching { gridFocus.requestFocus() }
+    }
+
+    fun refreshGuide() {
+        EpgRefreshWorker.enqueue(context, force = true)
+        toast.show("Updating the guide in the background. This can take a few minutes.")
+    }
+
     LockedIdsProvider(playlist?.id) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .onPreviewKeyEvent { e ->
+                    if (e.key == Key.Menu && panel == 0) {
+                        if (e.type == KeyEventType.KeyDown) panel = 1
+                        true
+                    } else false
+                },
+        ) {
         Column(
             Modifier
                 .fillMaxSize()
+                .then(if (panel != 0) Modifier.focusProperties { canFocus = false } else Modifier)
                 .background(brand.ink)
                 .padding(horizontal = insets.horizontal, vertical = insets.vertical),
         ) {
-            Text("TV guide", fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = brand.textPrimary)
+            Text(
+                if (channelScope == ChannelScope.Playlist) "TV guide" else "TV guide  |  $scopeName",
+                fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = brand.textPrimary, maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
             Spacer(Modifier.height(10.dp))
             Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 4.dp),
@@ -167,30 +227,29 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 FocusPill("Search", onSearch)
-                FocusPill("Now", {
-                    windowStart = EpgFormat.floorHalfHour(System.currentTimeMillis()) - EpgFormat.HALF_HOUR
-                    selTime = System.currentTimeMillis()
-                    runCatching { gridFocus.requestFocus() }
-                })
+                FocusPill("Now", { jumpToNow() })
                 FocusPill(EpgFormat.regionLabel(region), { nav.push(Route.RegionPicker) })
                 FocusPill("Reminders", { nav.push(Route.Reminders) })
-                FocusPill("Refresh guide", {
-                    EpgRefreshWorker.enqueue(context, force = true)
-                    toast.show("Updating the guide in the background. This can take a few minutes.")
-                })
+                FocusPill("Refresh guide", { refreshGuide() })
+                FocusPill("Options", { panel = 1 })
             }
             Spacer(Modifier.height(8.dp))
 
             val list = rows
             if (all == null || list == null) {
-                Message("Loading the guide...")
+                Message(if (scopeReady) "Loading the guide..." else "Loading $scopeName...")
             } else if (list.isEmpty()) {
                 Message(
-                    if (!hasSource) {
+                    if (channelScope != ChannelScope.Playlist) {
+                        "Nothing to show in $scopeName: it has no channels yet, or none of them has guide data."
+                    } else if (!hasSource) {
                         "This playlist has no guide address. Add one in Settings, under Playlists and EPG, then choose Refresh guide."
                     } else {
                         "No guide data yet for these channels. Choose Refresh guide, or check your region. The first update can take a few minutes."
                     },
+                    action = if (channelScope != ChannelScope.Playlist) {
+                        { FocusPill("Show all channels", { session.setChannelScope(ChannelScope.Playlist) }, primary = true) }
+                    } else null,
                 )
             } else {
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -370,8 +429,87 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(10.dp))
-            HintBar("←→" to "Time", "↑↓" to "Channel", "OK" to "Watch or remind", "Back" to "Return")
+            HintBar("←→" to "Time", "↑↓" to "Channel", "OK" to "Watch or remind", "Menu" to "Options", "Back" to "Return")
         }
+        if (panel != 0) {
+            val selected = rows?.getOrNull(selRow)
+            val panelModifier = Modifier.align(Alignment.CenterEnd)
+            if (panel == 1) {
+                val scopes = listOf(ChannelScope.Playlist, ChannelScope.Favourites) + groups.map { ChannelScope.Group(it.id) }
+                EpgOptionsPanel(
+                    scopes = scopes,
+                    scope = channelScope,
+                    scopeLabel = { scopeLabel(it, groups) },
+                    onScope = { selRow = 0; session.setChannelScope(it) },
+                    channelName = selected?.name,
+                    onJumpNow = { panel = 0; jumpToNow() },
+                    onRefresh = { panel = 0; refreshGuide() },
+                    onGuideLink = { scope.launch { linkEditing = EpgSourceUrl.get(app) } },
+                    onFix = { fixTarget = selected; panel = 2 },
+                    onClose = { panel = 0 },
+                    modifier = panelModifier,
+                )
+            } else {
+                val target = fixTarget
+                val pid = playlist?.id
+                if (target == null || pid == null) {
+                    LaunchedEffect(Unit) { panel = 0 }
+                } else {
+                    val key = EpgOverrideRules.channelKey(target.tvgId, target.name)
+                    val hasList by produceState<Boolean?>(null, pid) { value = fixer.hasChannelList(pid) }
+                    val current by produceState<String?>(null, pid, key) { value = fixer.currentOverride(pid, key) }
+                    EpgMatchPicker(
+                        channelName = target.name,
+                        hasList = hasList,
+                        currentId = current,
+                        search = { fixer.searchChannels(pid, it) },
+                        onPick = { c ->
+                            panel = 0
+                            scope.launch {
+                                when (fixer.pick(pid, target.id, key, c.id)) {
+                                    FixResult.Linked -> { guideTick++; toast.show("Guide fixed for ${target.name}.") }
+                                    FixResult.NeedsRefresh -> {
+                                        EpgRefreshWorker.enqueue(context, force = true)
+                                        toast.show("Saved. The new guide for ${target.name} arrives with the next update.")
+                                    }
+                                }
+                            }
+                        },
+                        onAutomatic = {
+                            panel = 0
+                            scope.launch {
+                                fixer.clear(pid, key)
+                                EpgRefreshWorker.enqueue(context, force = true)
+                                toast.show("Back to automatic. The guide is updating.")
+                            }
+                        },
+                        onBack = { panel = 1 },
+                        modifier = panelModifier,
+                    )
+                }
+            }
+        }
+        }
+    }
+
+    linkEditing?.let { current ->
+        TextPromptDialog(
+            title = "Guide link",
+            label = "https://…",
+            initial = current,
+            confirmLabel = "Save",
+            message = "Leave it empty to remove the link. It is stored encrypted.",
+            keyboardType = KeyboardType.Uri,
+            maxLength = UrlRules.MAX_LENGTH,
+            allowBlank = true,
+            validate = { if (UrlRules.isHttpUrl(it)) null else "The link must start with http or https." },
+            onConfirm = { url ->
+                scope.launch { EpgSourceUrl.set(app, url) }
+                toast.show(if (url.isEmpty()) "Guide link removed." else "Guide link saved.")
+                linkEditing = null
+            },
+            onDismiss = { linkEditing = null },
+        )
     }
 
     dialog?.let { (channel, info) -> ProgrammeDialog(channel, info, nav, reminders, onDismiss = { dialog = null }) }
@@ -379,10 +517,29 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
 }
 
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.Message(text: String) {
-    Box(Modifier.weight(1f).fillMaxWidth().heightIn(min = 160.dp).padding(horizontal = 4.dp, vertical = 24.dp)) {
+private fun androidx.compose.foundation.layout.ColumnScope.Message(text: String, action: (@Composable () -> Unit)? = null) {
+    Column(Modifier.weight(1f).fillMaxWidth().heightIn(min = 160.dp).padding(horizontal = 4.dp, vertical = 24.dp)) {
         Text(text, fontSize = 16.sp, lineHeight = 21.sp, color = LocalBrand.current.textMuted)
+        if (action != null) {
+            Spacer(Modifier.height(12.dp))
+            action()
+        }
     }
+}
+
+/** Which channel ids the chosen list holds; [ids] null means the whole playlist. Tagged with its scope so a stale value is never used. */
+private class ScopeIds(val scope: ChannelScope, val ids: Set<Long>?)
+
+private fun scopeIdsFlow(scope: ChannelScope, library: LibraryRepository, app: FreetiaApp): Flow<ScopeIds> = when (scope) {
+    ChannelScope.Playlist -> flowOf(ScopeIds(scope, null))
+    ChannelScope.Favourites -> library.favouriteIds().map { ScopeIds(scope, it) }
+    is ChannelScope.Group -> app.database.groupDao().observeGroupChannelIds(scope.id).map { ScopeIds(scope, it.toSet()) }
+}
+
+private fun scopeLabel(scope: ChannelScope, groups: List<com.freetia.tv.data.model.GroupEntity>): String = when (scope) {
+    ChannelScope.Playlist -> "All channels"
+    ChannelScope.Favourites -> "Favourites"
+    is ChannelScope.Group -> groups.firstOrNull { it.id == scope.id }?.name ?: "Group"
 }
 
 @Composable
