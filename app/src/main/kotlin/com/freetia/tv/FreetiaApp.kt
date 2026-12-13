@@ -67,7 +67,14 @@ class FreetiaApp : Application(), ImageLoaderFactory {
     // Its own call timeout, not on [httpClient]: the player streams live video through that client, and a call
     // timeout there would cut a long-running stream. 5 minutes covers a playlist near the 100 MB cap on slow Wi-Fi, parsed and flushed on a low-end TV.
     val playlistSyncer: PlaylistSyncer by lazy {
-        PlaylistSyncer(database, httpClient.newBuilder().callTimeout(300, TimeUnit.SECONDS).build(), playlistUrlStore)
+        PlaylistSyncer(
+            database, httpClient.newBuilder().callTimeout(300, TimeUnit.SECONDS).build(), playlistUrlStore,
+            onSynced = { languageDirectory.applyTo(it, settings.languageDirectoryEnabled.get()) },
+        )
+    }
+
+    val languageDirectory: com.freetia.tv.data.lang.LanguageDirectory by lazy {
+        com.freetia.tv.data.lang.LanguageDirectory(database, httpClient)
     }
 
     val memoryGuard: MemoryGuard by lazy { MemoryGuard(this, appScope) }
@@ -97,6 +104,7 @@ class FreetiaApp : Application(), ImageLoaderFactory {
             DefaultPlaylistSeeder(playlistRepository, settings).seedIfNeeded()
             PlaylistRefreshWorker.enqueueStartup(this@FreetiaApp)
             EpgRefreshWorker.start(this@FreetiaApp)
+            com.freetia.tv.work.LanguageDirectoryWorker.schedule(this@FreetiaApp, settings.languageDirectoryEnabled.get())
             com.freetia.tv.ui.settings.ProfileEnforcer.start(this@FreetiaApp)
         }
     }

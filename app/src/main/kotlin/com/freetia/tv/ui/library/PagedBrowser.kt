@@ -42,7 +42,17 @@ import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.repository.LibraryRepository
 import com.freetia.tv.data.repository.RegionFilter
 import com.freetia.tv.data.repository.RegionRules
+import com.freetia.tv.data.lang.LanguageCount
+import com.freetia.tv.data.lang.LanguageOrder
+import com.freetia.tv.data.lang.LanguageSql
+import com.freetia.tv.data.lang.LanguageStats
 import com.freetia.tv.ui.ALL
+import com.freetia.tv.ui.HEADER_CATEGORIES
+import com.freetia.tv.ui.HEADER_LANGUAGES
+import com.freetia.tv.ui.LANG_PREFIX
+import com.freetia.tv.ui.MAX_RAIL_LANGUAGES
+import com.freetia.tv.ui.RailEntry
+import com.freetia.tv.ui.SectionHeader
 import com.freetia.tv.ui.CategoryChips
 import com.freetia.tv.ui.CategoryRail
 import com.freetia.tv.ui.ChannelDetails
@@ -65,23 +75,57 @@ fun PagedBrowser(
     onPlay: (ChannelEntity) -> Unit,
     onFocusChannel: (ChannelEntity?) -> Unit,
     onContext: (ChannelEntity) -> Unit,
+    languageSort: List<String>? = null,
 ) {
     val app = LocalContext.current.applicationContext as FreetiaApp
     val scope = rememberCoroutineScope()
     val childSafe by app.settings.childSafeMode.flow.collectAsState(initial = false)
     val hideDead by app.settings.hideDeadStreams.flow.collectAsState(initial = false)
     var selected by rememberSaveable(playlistId) { mutableStateOf(ALL) }
-    val categories by produceState(listOf(ALL to -1), playlistId, childSafe) {
-        value = listOf(ALL to -1) + if (playlistId == null) emptyList()
-        else RegionRules.categories(app.database.channelDao().getGroups(playlistId, childSafe))
-            .filterNot { childSafe && ChannelFilter.isAdultText(it, "") }
-            .map { it to -1 }
+    // One grouped query over a few hundred distinct language sets, not a scan per language.
+    val languages by produceState(emptyList<LanguageCount>(), playlistId, childSafe, hideDead) {
+        value = LanguageStats.fromGroups(
+            app.database.channelDao().languageGroups(playlistId ?: 0L, childSafe, hideDead).map { it.languages to it.n },
+        )
+    }
+    val categories by produceState(listOf(RailEntry(ALL, ALL, -1)), playlistId, childSafe, languages) {
+        val entries = ArrayList<RailEntry>()
+        entries += RailEntry(ALL, ALL, -1)
+        if (languages.size >= 2) {
+            entries += RailEntry(HEADER_LANGUAGES, "Languages", -1, header = true)
+            languages.take(MAX_RAIL_LANGUAGES).forEach {
+                entries += RailEntry(LANG_PREFIX + it.code, it.name, it.count, isLanguage = true)
+            }
+            entries += RailEntry(HEADER_CATEGORIES, "Categories", -1, header = true)
+        }
+        if (playlistId != null) {
+            RegionRules.categories(app.database.channelDao().getGroups(playlistId, childSafe))
+                .filterNot { childSafe && ChannelFilter.isAdultText(it, "") }
+                .forEach { entries += RailEntry(it, it, -1) }
+        }
+        value = entries
+    }
+    val order = remember(languageSort, languages) {
+        languageSort?.let { LanguageOrder.of(it, languages.associate { l -> l.code to l.count }) }
     }
 
-    val flow = remember(playlistId, selected, region.country, childSafe, hideDead) {
+    val flow = remember(playlistId, selected, region.country, childSafe, hideDead, order?.ranked) {
         val dao = app.database.channelDao()
+        val language = selected.takeIf { it.startsWith(LANG_PREFIX) }?.removePrefix(LANG_PREFIX)
         Pager(PagingConfig(pageSize = LibraryRepository.PAGE_SIZE, enablePlaceholders = false)) {
             when {
+                // Same rank order as Home's in-memory list and the player's Up/Down.
+                order != null || language != null -> dao.pageRaw(
+                    LanguageSql.pagedQuery(
+                        LanguageSql.Scope(
+                            playlistId,
+                            category = selected.takeIf { language == null && it != ALL },
+                            region = region.country.takeIf { playlistId != null && it.isNotEmpty() && selected == ALL },
+                            language = language,
+                        ),
+                        order ?: LanguageOrder.of(emptyList(), emptyMap<String, Int>()), childSafe, hideDead,
+                    ),
+                )
                 playlistId == null -> dao.pageAll(childSafe, hideDead)
                 selected != ALL -> dao.pageByCategory(playlistId, selected, childSafe, hideDead)
                 region.country.isNotEmpty() -> dao.pageByRegion(playlistId, region.country, childSafe, hideDead)
@@ -104,7 +148,8 @@ fun PagedBrowser(
     val list: @Composable (Modifier) -> Unit = { modifier ->
         PagedList(
             items = items, favouriteIds = favouriteIds, autoFocus = autoFocus, onPlay = onPlay, onFocus = onRowFocus,
-            onContext = onContext, emptyText = "No channels here. Try another category, or change your region in Playlists.",
+            onContext = onContext, order = order,
+            emptyText = "No channels here. Try another category, or change your region in Playlists.",
             modifier = modifier,
         )
     }
@@ -135,6 +180,7 @@ private fun PagedList(
     onPlay: (ChannelEntity) -> Unit,
     onFocus: (ChannelEntity) -> Unit,
     onContext: (ChannelEntity) -> Unit,
+    order: LanguageOrder?,
     emptyText: String,
     modifier: Modifier,
 ) {
@@ -155,6 +201,15 @@ private fun PagedList(
     ) {
         items(count = items.itemCount, key = items.itemKey { it.id }) { index ->
             val ch = items[index] ?: return@items
+            Column {
+            // The page above may not be loaded yet; then no header is drawn rather than a wrong one.
+            if (order != null && order.ranked.size >= 2) {
+                val section = order.sectionOf(ch.autoLanguage)
+                val above = if (index == 0) null else items.peek(index - 1)?.let { order.sectionOf(it.autoLanguage) }
+                if (index == 0 || (above != null && above != section)) {
+                    SectionHeader(section, if (section.isEmpty()) -1 else order.countOf(section))
+                }
+            }
             ChannelRow(
                 ch,
                 primaryCategory = RegionRules.categoriesOf(ch.groupTitle).firstOrNull(),
@@ -164,6 +219,7 @@ private fun PagedList(
                 onLongPress = { onContext(ch) },
                 modifier = if (index == 0) Modifier.focusRequester(first) else Modifier,
             )
+            }
         }
     }
     if (autoFocus && items.itemCount > 0) {

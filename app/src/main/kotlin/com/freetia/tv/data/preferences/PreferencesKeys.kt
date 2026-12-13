@@ -93,6 +93,11 @@ object PreferencesKeys {
     /** Look up channel languages in the public channel directory (no user data is sent). */
     val LANGUAGE_DIRECTORY_ENABLED = booleanPreferencesKey("language_directory_enabled")
     val LANGUAGE_DIRECTORY_FETCHED_AT = longPreferencesKey("language_directory_fetched_at")
+    /** ISO 639-3 codes, ';'-joined, in the order the user ranked them. */
+    val PREFERRED_LANGUAGES = stringPreferencesKey("preferred_languages")
+    val CHANNEL_SORT = stringPreferencesKey("channel_sort")
+    /** The "My languages" question is asked once, after the first playlist with several languages loads. */
+    val LANGUAGES_OFFERED = booleanPreferencesKey("languages_offered")
 
     // First run
     val FIRST_RUN_COMPLETED = booleanPreferencesKey("first_run_completed")

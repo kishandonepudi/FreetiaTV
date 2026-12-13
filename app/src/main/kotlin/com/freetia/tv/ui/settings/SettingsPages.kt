@@ -18,7 +18,16 @@ import coil.imageLoader
 import com.freetia.tv.core.util.DeviceDetector
 import com.freetia.tv.data.backup.EpgSourceUrl
 import com.freetia.tv.data.backup.UrlRules
+import com.freetia.tv.data.lang.LanguageCount
+import com.freetia.tv.data.lang.LanguageOrder
+import com.freetia.tv.data.lang.LanguageRules
+import com.freetia.tv.data.lang.LanguageStats
+import com.freetia.tv.data.lang.LanguageChoices
 import com.freetia.tv.data.model.DEFAULT_PROFILE_ID
+import com.freetia.tv.data.settings.ChannelSort
+import com.freetia.tv.ui.library.LanguagePickerDialog
+import com.freetia.tv.ui.library.saveMyLanguages
+import com.freetia.tv.work.LanguageDirectoryWorker
 import com.freetia.tv.data.settings.AspectRatioMode
 import com.freetia.tv.data.settings.BufferMode
 import com.freetia.tv.data.settings.ColorAction
@@ -439,6 +448,11 @@ internal fun PlaylistsEpgPage(nav: Navigator) {
     val days = s.epgDays.collect()
     val hideDead = s.hideDeadStreams.collect()
     val epgRef = s.epgSourceUrl.collect()
+    val directoryOn = s.languageDirectoryEnabled.collect()
+    val myLanguages = LanguageOrder.parsePreferred(s.preferredLanguages.collect())
+    val sortedByLanguage = s.channelSort.collect() == ChannelSort.LANGUAGE
+    var picking by remember { mutableStateOf(false) }
+    var detected by remember { mutableStateOf<List<LanguageCount>>(emptyList()) }
     var editing by remember { mutableStateOf<String?>(null) }
 
     SettingsScaffold("Playlists and guide") {
@@ -467,6 +481,45 @@ internal fun PlaylistsEpgPage(nav: Navigator) {
             SettingActionRow(
                 "Region", onClick = { nav.push(Route.RegionPicker) }, subtitle = "Which channels to show",
                 modifier = Modifier.describe("Choose a region"),
+            )
+        }
+        item {
+            SettingToggleRow(
+                "Find channel languages online", directoryOn,
+                {
+                    c.launch {
+                        s.languageDirectoryEnabled.set(it)
+                        LanguageDirectoryWorker.schedule(context, it)
+                        c.app.languageDirectory.applyToAll(
+                            c.app.database.playlistDao().getAll().map { p -> p.id }, useDirectory = it,
+                        )
+                    }
+                },
+                subtitle = "Looks up channel languages in a public channel directory. Nothing about you is sent.",
+                modifier = Modifier.describe("Find channel languages online"),
+            )
+        }
+        item {
+            SettingActionRow(
+                "My languages",
+                onClick = {
+                    c.launch {
+                        val groups = c.app.database.channelDao().languageGroups(0, false, false)
+                        detected = LanguageStats.fromGroups(groups.map { it.languages to it.n })
+                        picking = true
+                    }
+                },
+                subtitle = "Your languages come first on Home and when changing channels",
+                value = if (myLanguages.isEmpty()) "Not set" else myLanguages.joinToString(", ") { LanguageRules.nameOf(it) },
+                modifier = Modifier.describe("My languages"),
+            )
+        }
+        item {
+            SettingToggleRow(
+                "Group channels by language", sortedByLanguage,
+                { c.set(s.channelSort, if (it) ChannelSort.LANGUAGE else ChannelSort.NUMBER) },
+                subtitle = "Your languages first, then the rest. Off keeps channel-number order.",
+                modifier = Modifier.describe("Group channels by language"),
             )
         }
         item {
@@ -507,6 +560,15 @@ internal fun PlaylistsEpgPage(nav: Navigator) {
                 modifier = Modifier.describe("Refresh guide now"),
             )
         }
+    }
+
+    if (picking) {
+        LanguagePickerDialog(
+            choices = LanguageChoices.build(detected, myLanguages),
+            initial = myLanguages,
+            onSave = { codes -> picking = false; c.launch { s.saveMyLanguages(codes) } },
+            onDismiss = { picking = false },
+        )
     }
 
     editing?.let { current ->

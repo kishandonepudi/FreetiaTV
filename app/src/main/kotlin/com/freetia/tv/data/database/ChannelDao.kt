@@ -158,6 +158,37 @@ interface ChannelDao {
     @Query("UPDATE channels SET isDead = 0 WHERE playlistId = :playlistId")
     suspend fun clearDead(playlistId: Long)
 
+    // Language lookups (auto-detected channel languages). Rows are read in id order, 500 at a time, so applying
+    // languages to a 100k playlist never holds more than a batch.
+    @Query("""
+        SELECT id, tvgId, name, groupTitle, tvgLanguage, autoLanguage FROM channels
+        WHERE playlistId = :playlistId AND id > :afterId ORDER BY id LIMIT :limit
+    """)
+    suspend fun languageRows(playlistId: Long, afterId: Long, limit: Int): List<LanguageRow>
+
+    @Query("UPDATE channels SET autoLanguage = :value WHERE id = :id")
+    suspend fun setAutoLanguage(id: Long, value: String)
+
+    /** Distinct language sets with their sizes (a few hundred rows at most); 0 = every playlist. */
+    @Query("""
+        SELECT autoLanguage AS languages, COUNT(*) AS n FROM channels
+        WHERE (:playlistId = 0 OR playlistId = :playlistId) AND autoLanguage != ''
+        AND (:hideAdult = 0 OR (isAdult = 0 AND isMarkedAdult = 0))
+        AND (:hideDead = 0 OR isDead = 0)
+        GROUP BY autoLanguage
+    """)
+    suspend fun languageGroups(playlistId: Long, hideAdult: Boolean, hideDead: Boolean): List<LanguageGroup>
+
+    @Query("""
+        SELECT autoLanguage AS languages, COUNT(*) AS n FROM channels
+        WHERE playlistId = :playlistId AND autoLanguage != '' GROUP BY autoLanguage
+    """)
+    fun observeLanguageGroups(playlistId: Long): Flow<List<LanguageGroup>>
+
+    /** Built by `LanguageSql`: the same lists as above, ordered by language rank. */
+    @RawQuery(observedEntities = [ChannelEntity::class])
+    fun pageRaw(query: androidx.sqlite.db.SupportSQLiteQuery): PagingSource<Int, ChannelEntity>
+
     @Query("SELECT COUNT(*) FROM channels WHERE playlistId = :playlistId")
     suspend fun getChannelCountForPlaylist(playlistId: Long): Int
 
@@ -189,3 +220,15 @@ data class ChannelRef(
 
 /** Only the columns the XMLTV importer matches on. */
 data class EpgMatchRow(val id: Long, val tvgId: String, val epgChannelId: String, val tvgName: String, val name: String)
+
+/** The columns language detection reads. */
+data class LanguageRow(
+    val id: Long,
+    val tvgId: String,
+    val name: String,
+    val groupTitle: String,
+    val tvgLanguage: String,
+    val autoLanguage: String,
+)
+
+data class LanguageGroup(val languages: String, val n: Int)
