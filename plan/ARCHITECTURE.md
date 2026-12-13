@@ -50,3 +50,20 @@ Cold start < 2 s, channel change < 2 s, 10,000+ channels virtualised, EPG 7 days
 | PIN / lock bypass | `core/safety/`, `core/security/`, `ui/safety/` |
 | Memory on low-RAM TVs | `core/util/MemoryGuard.kt`, `ui/player/` |
 | Store/release | `RELEASING.md`, `store/PLAY_SUBMISSION.md`, `store/AMAZON_SUBMISSION.md` |
+
+## Feature map (file-level; read this before grepping)
+Paths are relative to the source root. Keep it current when a feature moves.
+
+| Feature | Files | Notes |
+|---|---|---|
+| Home channel list | `ui/ChannelListScreen.kt` (`ChannelBrowser`, `CategoryRail`, `TopActionBar`, `ChannelRow`) | Above 5,000 channels: `ui/library/PagedBrowser.kt`. Categories come from `RegionRules.categoriesOf(groupTitle)` |
+| Active playlist + channel list for Up/Down | `ui/nav/AppSession.kt` (`activePlaylist`, `channels`, `channelsFor`) | Slim `ChannelRef` rows (`data/database/ChannelDao.kt`) |
+| Player route + zapping list | `ui/nav/NavHost.kt` `PlayerRoute` → `ui/player/PlayerScreen.kt` | Left = `ChannelOverlay.kt` (channel drawer), Right/Menu = `PlayerMenu.kt` (options panel); library rows from `ui/library/ChannelContextMenu.kt` `PlayerLibraryRows` |
+| Player keys | `PlayerScreen.kt` `onKeyEvent` | Left/Right open panels on KeyUp (`armedKey`); hold Back = previous channel (`handleBack`); colour keys via `ColorAction.route()` in `ui/nav/Routes.kt` |
+| Long-press pattern | `ChannelRow` in `ChannelListScreen.kt` | `repeatCount > 0` on KeyDown, then swallow KeyUp |
+| Favourites, groups | `data/model/Entities.kt` (`FavouriteEntity`, `GroupEntity`, `GroupChannelCrossRef`), `data/repository/LibraryRepository.kt`, `ui/library/*` | Per profile |
+| Settings | `data/preferences/PreferencesKeys.kt` → `data/settings/SettingsRepository.kt` (typed `pref`) → `ui/settings/SettingsPages.kt` (one composable per `SettingsSection`) | New keys also need `data/backup/BackupRules.kt` |
+| Startup choice | `StartupRules`, `settings.defaultPlaylistId`, `openPlayerOnStartup`, `ui/library/LibraryHost.kt` | |
+| Auto-start on boot (TV only) | `receiver/BootReceiver.kt` → `work/AutoStartWorker.kt`, `core/system/AutoStartAdvisor.kt`, route `AutoStartSetup` | Off by default (store policy) |
+| TV guide | `ui/epg/EpgScreen.kt`, `data/epg/*`, `data/parser/XmltvParser.kt` | Guide settings live in `SettingsPages.kt` "Playlists and guide" |
+| Region / language filter | `data/repository/RegionRules.kt` (`RegionFilter`) | Uses `tvg-country` / `tvg-language` only |
