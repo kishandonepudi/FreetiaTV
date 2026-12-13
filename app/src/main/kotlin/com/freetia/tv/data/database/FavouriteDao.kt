@@ -52,6 +52,17 @@ interface FavouriteDao {
     """)
     fun observeFavouriteChannels(profileId: Long, hideAdult: Boolean, limit: Int = 500): Flow<List<ChannelEntity>>
 
+    /** Slim rows for the player's Favourites list, in the user's favourite order, across every playlist. */
+    @Query("""
+        SELECT c.id, c.number, c.name, c.groupTitle, c.tvgCountry, c.tvgLanguage, c.tvgId, c.epgChannelId, c.isAdult,
+        c.isMarkedAdult, c.isDead, c.catchup, c.catchupEnabled, c.catchupDays, c.autoLanguage
+        FROM channels c JOIN favourites f ON f.channelId = c.id
+        WHERE f.profileId = :profileId
+        ORDER BY f.sortOrder ASC, f.addedTime DESC
+        LIMIT :limit
+    """)
+    fun observeFavouriteRefs(profileId: Long, limit: Int = 5_000): Flow<List<ChannelRef>>
+
     @Query("UPDATE favourites SET sortOrder = :sortOrder WHERE channelId = :channelId AND profileId = :profileId")
     suspend fun updateSortOrder(channelId: Long, profileId: Long, sortOrder: Int)
 

@@ -42,6 +42,17 @@ interface GroupDao {
     @Query("SELECT channelId FROM group_channels WHERE groupId = :groupId")
     fun observeGroupChannelIds(groupId: Long): Flow<List<Long>>
 
+    /** Slim rows for the player's group list, in channel-number order. */
+    @Query("""
+        SELECT c.id, c.number, c.name, c.groupTitle, c.tvgCountry, c.tvgLanguage, c.tvgId, c.epgChannelId, c.isAdult,
+        c.isMarkedAdult, c.isDead, c.catchup, c.catchupEnabled, c.catchupDays, c.autoLanguage
+        FROM channels c JOIN group_channels gc ON c.id = gc.channelId
+        WHERE gc.groupId = :groupId
+        ORDER BY c.number ASC, c.name ASC
+        LIMIT :limit
+    """)
+    fun observeGroupChannelRefs(groupId: Long, limit: Int = 5_000): Flow<List<ChannelRef>>
+
     @Query("SELECT COUNT(*) FROM group_channels WHERE groupId = :groupId")
     fun observeGroupChannelCount(groupId: Long): Flow<Int>
 

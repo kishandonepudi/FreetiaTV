@@ -20,6 +20,8 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import com.freetia.tv.data.repository.ChannelScope
 import com.freetia.tv.data.settings.AspectRatioMode
 import com.freetia.tv.ui.HintBar
 import com.freetia.tv.ui.components.SettingActionRow
@@ -37,6 +39,14 @@ data class PlayerMenuModel(
     val selectedHeight: Int?,
     val lockQuality: Boolean,
     val aspect: AspectRatioMode,
+)
+
+/** The "Channel list" row: which list Up/Down and the left drawer use. */
+data class ListChoice(
+    val choices: List<ChannelScope>,
+    val selected: ChannelScope,
+    val label: (ChannelScope) -> String,
+    val onSelect: (ChannelScope) -> Unit,
 )
 
 fun aspectLabel(mode: AspectRatioMode): String = when (mode) {
@@ -67,6 +77,9 @@ fun PlayerMenu(
     onLockQuality: (Boolean) -> Unit,
     onAspect: (AspectRatioMode) -> Unit,
     onSleepTimer: () -> Unit,
+    lists: ListChoice,
+    nowNext: String?,
+    onGuide: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     /** Extra rows from other features (library: playlists, favourite, group, lock, adult mark). */
@@ -88,10 +101,21 @@ fun PlayerMenu(
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
         Text("Player options", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = brand.textPrimary)
+        if (nowNext != null) {
+            Text(nowNext, fontSize = 14.sp, color = brand.textMuted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         Spacer(Modifier.height(12.dp))
         LazyColumn(Modifier.weight(1f), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
             item {
-                val audioRow = Modifier.focusRequester(first)
+                SettingChoiceRow(
+                    "Channel list", lists.choices, lists.selected, lists.onSelect,
+                    modifier = Modifier.focusRequester(first), label = lists.label,
+                    subtitle = "What Up and Down and the channel drawer step through",
+                )
+            }
+            item { SettingActionRow("TV guide", onGuide, subtitle = "See what is on now and next") }
+            item {
+                val audioRow = Modifier
                 if (model.audio.size > 1) {
                     SettingChoiceRow(
                         "Audio language", model.audio, model.selectedAudio ?: model.audio.first(), onAudio,

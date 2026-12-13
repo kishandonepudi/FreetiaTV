@@ -17,7 +17,13 @@ class PlayerLogicTest {
 
     @Test fun stepperHandlesEmptyAndUnknown() {
         assertNull(nextChannel(emptyList(), 1, 1))
-        assertEquals(2L, nextChannel(list, 99, +1)?.id)
+        assertEquals(1L, nextChannel(list, 99, +1)?.id)
+        assertEquals(3L, nextChannel(list, 99, -1)?.id)
+    }
+
+    @Test fun stepperEntersAtNearestEnd_whenPlayingChannelIsNotInList() {
+        assertEquals(1L, nextChannel(list, 99, +1)?.id)
+        assertEquals(3L, nextChannel(list, 99, -1)?.id)
     }
 
     @Test fun numberEntryKeepsLastFourDigits() {
