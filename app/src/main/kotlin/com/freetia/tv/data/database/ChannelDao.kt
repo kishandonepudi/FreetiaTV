@@ -181,9 +181,12 @@ interface ChannelDao {
 
     @Query("""
         SELECT autoLanguage AS languages, COUNT(*) AS n FROM channels
-        WHERE playlistId = :playlistId AND autoLanguage != '' GROUP BY autoLanguage
+        WHERE playlistId = :playlistId AND autoLanguage != ''
+        AND (:hideAdult = 0 OR (isAdult = 0 AND isMarkedAdult = 0))
+        AND (:hideDead = 0 OR isDead = 0)
+        GROUP BY autoLanguage
     """)
-    fun observeLanguageGroups(playlistId: Long): Flow<List<LanguageGroup>>
+    fun observeLanguageGroups(playlistId: Long, hideAdult: Boolean, hideDead: Boolean): Flow<List<LanguageGroup>>
 
     /** Built by `LanguageSql`: the same lists as above, ordered by language rank. */
     @RawQuery(observedEntities = [ChannelEntity::class])

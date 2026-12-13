@@ -10,8 +10,9 @@ import java.io.Reader
  * caller keeps the table it already has.
  */
 object FeedsParser {
-    const val MAX_ENTRIES = 200_000
+    const val MAX_ENTRIES = 60_000
     private const val MAX_ID = 128
+    private const val MAX_LANGUAGES = 8
     private const val MAX_DEPTH = 16
     private const val MAX_STRING = 4_096
 
@@ -46,7 +47,8 @@ object FeedsParser {
         val codes = languages.mapNotNull(LanguageRules::cleanDirectoryCode)
         if (codes.isEmpty()) return
         if (out.size >= MAX_ENTRIES && id !in out) throw IOException("Directory too large")
-        out.getOrPut(id) { LinkedHashSet() } += codes
+        val set = out.getOrPut(id) { LinkedHashSet() }
+        for (c in codes) if (set.size < LanguageRules.MAX_PER_CHANNEL) set += c
     }
 
     private class Scanner(private val reader: Reader) {
@@ -124,7 +126,8 @@ object FeedsParser {
             val list = ArrayList<String>(4)
             if (consumeIf(']')) return list
             do {
-                if (peek() == '"') list += string() else skipValue(2)
+                // Keep reading past the cap so the array still ends where it should, but keep nothing more.
+                if (peek() == '"') { val v = string(); if (list.size < MAX_LANGUAGES) list += v } else skipValue(2)
             } while (nextInContainer(']'))
             return list
         }

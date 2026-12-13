@@ -96,8 +96,10 @@ fun LanguageOfferHost(playlistId: Long?, blocked: Boolean) {
     // Defaults that mean "don't ask" until the stored values are read, so nothing flashes on a cold start.
     val offered by app.settings.languagesOffered.flow.collectAsState(initial = true)
     val preferred by app.settings.preferredLanguages.flow.collectAsState(initial = "-")
-    val groups by remember(playlistId) {
-        if (playlistId == null) flowOf(emptyList()) else app.database.channelDao().observeLanguageGroups(playlistId)
+    val childSafe by app.settings.childSafeMode.flow.collectAsState(initial = true)
+    val hideDead by app.settings.hideDeadStreams.flow.collectAsState(initial = false)
+    val groups by remember(playlistId, childSafe, hideDead) {
+        if (playlistId == null) flowOf(emptyList()) else app.database.channelDao().observeLanguageGroups(playlistId, childSafe, hideDead)
     }.collectAsState(initial = emptyList())
     val detected = remember(groups) { LanguageStats.fromGroups(groups.map { it.languages to it.n }) }
     var show by remember { mutableStateOf(false) }
