@@ -36,6 +36,7 @@ import com.freetia.tv.ui.AddPlaylistScreen
 import com.freetia.tv.ui.BrandSplash
 import com.freetia.tv.ui.ChannelListScreen
 import com.freetia.tv.ui.PAGING_THRESHOLD
+import com.freetia.tv.ui.StartupOfferDialog
 import com.freetia.tv.ui.player.PlayerScreen
 import com.freetia.tv.ui.components.BrandToastHost
 import com.freetia.tv.ui.components.VersionStamp
@@ -182,7 +183,7 @@ fun FreetiaNavHost(nav: Navigator, session: AppSession) {
             AppUpdateHost(held = fullBleed)
             if (!fullBleed) VersionStamp()
             if (confirmExit) ExitConfirmDialog(onKeep = { confirmExit = false }, onClose = { session.exitApp() })
-            if (!offered && route is Route.Home) EasyModeOfferDialog(onDone = {})
+            if (!offered && route is Route.Home) EasyModeOfferDialog(onDone = {}) else StartupOfferDialog(nav, session)
             BrandToastHost(session.toast)
         }
     }

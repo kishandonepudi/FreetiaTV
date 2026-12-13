@@ -9,6 +9,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import com.freetia.tv.data.repository.ChannelScope
+import com.freetia.tv.data.repository.LibraryRepository
+import com.freetia.tv.data.repository.StartupRules
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -230,15 +233,33 @@ internal fun StartupPage(nav: Navigator) {
     val openPlayer = s.openPlayerOnStartup.collect()
     val autoStart = s.autoStartOnTv.collect()
     val names = playlists.orEmpty().associate { it.id to it.name }
-    val ids = listOf(0L) + names.keys
+    val scopeText = s.startupScope.collect()
+    val groups by remember { LibraryRepository(c.app.database, s).observeGroups() }.collectAsState(initial = emptyList())
+    val groupNames = groups.associate { it.id to it.name }
+    val keys = listOf("playlist:0") + names.keys.map { "playlist:$it" } + "favourites" + groupNames.keys.map { "group:$it" }
+    val chosenKey = StartupRules.choiceKey(scopeText, startupId)
+    val keyLabel: (String) -> String = { key ->
+        val (scope, playlistId) = StartupRules.parseChoice(key)
+        when {
+            scope is ChannelScope.Group -> groupNames[scope.id] ?: "Playlist"
+            scope == ChannelScope.Favourites -> "Favourites"
+            playlistId == 0L -> "Last used playlist"
+            else -> names[playlistId] ?: "Last used playlist"
+        }
+    }
 
     SettingsScaffold("Startup") {
         item {
             SettingChoiceRow(
-                "Playlist to open", ids, startupId, { c.set(s.defaultPlaylistId, it) },
-                label = { if (it == 0L) "Last used" else names[it] ?: "Last used" },
-                subtitle = "If it cannot load, the next playlist is tried",
-                modifier = Modifier.describe("Playlist to open at start"),
+                "Open at start", keys, chosenKey,
+                { key ->
+                    val (scope, playlistId) = StartupRules.parseChoice(key)
+                    c.set(s.startupScope, scope.encode())
+                    playlistId?.let { c.set(s.defaultPlaylistId, it) }
+                },
+                label = keyLabel,
+                subtitle = "A playlist, Favourites or a group. If a playlist cannot load, the next one is tried",
+                modifier = Modifier.describe("What to open at start"),
             )
         }
         item {

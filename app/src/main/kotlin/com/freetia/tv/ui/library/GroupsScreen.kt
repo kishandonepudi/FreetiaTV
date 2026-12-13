@@ -13,7 +13,10 @@ import com.freetia.tv.data.model.GroupEntity
 import com.freetia.tv.data.repository.LibraryRepository
 import com.freetia.tv.ui.components.SettingActionRow
 import com.freetia.tv.ui.components.SettingsScaffold
+import com.freetia.tv.data.repository.ChannelScope
+import com.freetia.tv.ui.nav.LocalAppSession
 import com.freetia.tv.ui.nav.Navigator
+import com.freetia.tv.ui.nav.StartupOffer
 import com.freetia.tv.ui.nav.Route
 import kotlinx.coroutines.launch
 
@@ -23,6 +26,7 @@ fun GroupsScreen(nav: Navigator) {
     val app = LocalContext.current.applicationContext as FreetiaApp
     val scope = rememberCoroutineScope()
     val library = remember { LibraryRepository(app.database, app.settings) }
+    val session = LocalAppSession.current
     val groups by remember { library.observeGroups() }.collectAsState(initial = null)
     var creating by remember { mutableStateOf(false) }
 
@@ -47,7 +51,11 @@ fun GroupsScreen(nav: Navigator) {
             title = "New group", label = "Group name", initial = "", confirmLabel = "Create",
             onConfirm = { name ->
                 creating = false
-                scope.launch { nav.push(Route.GroupDetail(library.createGroup(name))) }
+                scope.launch {
+                    val id = library.createGroup(name)
+                    nav.push(Route.GroupDetail(id))
+                    session.offerStartup(StartupOffer(ChannelScope.Group(id), null, name.trim()))
+                }
             },
             onDismiss = { creating = false },
         )

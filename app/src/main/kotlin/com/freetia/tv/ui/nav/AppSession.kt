@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.freetia.tv.FreetiaApp
 import com.freetia.tv.core.safety.ChannelFilter
+import com.freetia.tv.core.util.DeviceDetector
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.model.PlaylistEntity
@@ -153,9 +154,16 @@ class AppSession(
      */
     fun addPlaylist(name: String, url: String, updateOnStartup: Boolean) {
         app.appScope.launch {
+            val hadOthers = playlists.value.orEmpty().isNotEmpty()
             val saved = app.playlistRepository.addNew(name, url, updateOnStartup)
             withContext(Dispatchers.IO) { app.playlistUrlStore.rememberLink(url) }
             selectPlaylist(saved.id)
+            // Asked before the download so the question is not hidden behind a slow first sync.
+            when {
+                hadOthers -> offerStartup(StartupOffer(ChannelScope.Playlist, saved.id, saved.name))
+                DeviceDetector.isTV(app) && !app.settings.autoStartOnTv.get() ->
+                    offerStartup(StartupOffer(ChannelScope.Playlist, null, saved.name, autoStartOnTv = true))
+            }
             app.playlistSyncer.sync(saved, force = true)
         }
     }
@@ -171,7 +179,13 @@ private fun <T> Flow<T>.settle(ms: Long = 300): Flow<T> = flow {
     emitAll(debounce { if (first) { first = false; 0L } else ms })
 }
 
-/** [playlistId] is set for a playlist offer, which also makes it the startup playlist. */
-data class StartupOffer(val scope: ChannelScope, val playlistId: Long?, val label: String)
+/** [playlistId] is set for a playlist offer, which also makes it the startup playlist; [autoStartOnTv] is the TV question. */
+data class StartupOffer(
+    val scope: ChannelScope,
+    val playlistId: Long?,
+    val label: String,
+    /** The very first playlist on a TV asks about opening when the TV turns on instead of what to open. */
+    val autoStartOnTv: Boolean = false,
+)
 
 val LocalAppSession =staticCompositionLocalOf<AppSession> { error("No AppSession provided") }
