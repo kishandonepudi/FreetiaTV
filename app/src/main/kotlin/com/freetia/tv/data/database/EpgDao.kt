@@ -172,6 +172,9 @@ interface EpgDao {
         country: String, language: String, limit: Int = 100,
     ): List<EpgSearchRow>
 
+    @Query("SELECT EXISTS(SELECT 1 FROM epg_programmes WHERE tvgId = :tvgId AND stop > :now)")
+    suspend fun hasProgrammesFor(tvgId: String, now: Long): Boolean
+
     @Query("SELECT EXISTS(SELECT 1 FROM epg_programmes WHERE stop > :now)")
     suspend fun hasUpcoming(now: Long): Boolean
 }

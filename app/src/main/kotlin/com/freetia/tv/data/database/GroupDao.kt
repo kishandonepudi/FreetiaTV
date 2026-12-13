@@ -39,6 +39,9 @@ interface GroupDao {
     """)
     fun pageGroupChannels(groupId: Long, hideAdult: Boolean): PagingSource<Int, ChannelEntity>
 
+    @Query("SELECT channelId FROM group_channels WHERE groupId = :groupId")
+    fun observeGroupChannelIds(groupId: Long): Flow<List<Long>>
+
     @Query("SELECT COUNT(*) FROM group_channels WHERE groupId = :groupId")
     fun observeGroupChannelCount(groupId: Long): Flow<Int>
 
