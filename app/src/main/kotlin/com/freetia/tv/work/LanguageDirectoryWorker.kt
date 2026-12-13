@@ -27,8 +27,13 @@ class LanguageDirectoryWorker(context: Context, params: WorkerParameters) : Coro
 
         val directory = app.languageDirectory
         if (!directory.download()) return Result.retry()
+        // Stamped only once every playlist is tagged, so an interrupted run is picked up again rather than skipped.
+        val done = directory.applyToAll(
+            app.database.playlistDao().getAll().map { it.id }, useDirectory = true,
+            shouldStop = { isStopped || app.memoryGuard.shouldDeferBackgroundWork() },
+        )
+        if (!done) return Result.retry()
         settings.languageDirectoryFetchedAt.set(now)
-        directory.applyToAll(app.database.playlistDao().getAll().map { it.id }, useDirectory = true)
         return Result.success()
     }
 

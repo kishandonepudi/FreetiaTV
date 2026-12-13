@@ -532,7 +532,7 @@ internal fun PlaylistsEpgPage(nav: Navigator) {
                 "My languages",
                 onClick = {
                     c.launch {
-                        val groups = c.app.database.channelDao().languageGroups(0, false, false)
+                        val groups = c.app.database.channelDao().languageGroups(0, s.childSafeMode.get(), s.hideDeadStreams.get())
                         detected = LanguageStats.fromGroups(groups.map { it.languages to it.n })
                         picking = true
                     }
