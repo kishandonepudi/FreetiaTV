@@ -23,6 +23,7 @@ import com.freetia.tv.data.settings.AspectRatioMode
 import com.freetia.tv.data.settings.BufferMode
 import com.freetia.tv.data.settings.ColorAction
 import com.freetia.tv.data.settings.ColorButton
+import com.freetia.tv.data.settings.HoldAction
 import com.freetia.tv.ui.components.BrandDialog
 import com.freetia.tv.ui.components.LocalBrandToast
 import com.freetia.tv.ui.components.SettingActionRow
@@ -61,6 +62,18 @@ private fun qualityLabel(q: String) = if (q == "auto") "Auto" else q
 private val CaptionColors = listOf("white", "yellow", "green", "cyan", "blue", "red")
 private val CaptionBackgrounds = listOf("black", "blue", "transparent")
 private fun colorLabel(c: String) = c.replaceFirstChar { it.uppercase() }
+
+private fun holdLabel(a: HoldAction) = when (a) {
+    HoldAction.TOGGLE_FAVOURITE -> "Add or remove favourite"
+    HoldAction.NEXT_CHANNEL_LIST -> "Next channel list"
+    HoldAction.EPG -> "TV guide"
+    HoldAction.CHANNEL_ACTIONS -> "Channel options"
+    HoldAction.FAVOURITES -> "Favourites"
+    HoldAction.GROUPS -> "Groups"
+    HoldAction.SEARCH -> "Search"
+    HoldAction.RECENTS -> "Recently watched"
+    HoldAction.NONE -> "Nothing"
+}
 
 private val AudioLanguages = listOf(
     "", "en", "hi", "ta", "te", "ml", "kn", "bn", "mr", "gu", "pa", "ur",
@@ -285,6 +298,9 @@ internal fun NavigationPage() {
     val instant = s.channelChangeInstant.collect()
     val delay = s.channelChangeOsdDelayMs.collect()
     val timeout = s.numberEntryTimeoutMs.collect()
+    val holdOk = s.holdOk.collect()
+    val holdLeft = s.holdLeft.collect()
+    val holdRight = s.holdRight.collect()
     val mapping by s.colorButtons.collectAsState(
         initial = ColorButton.entries.associateWith { s.colorAction(it).default },
     )
@@ -318,6 +334,25 @@ internal fun NavigationPage() {
                 "Wait after typing a channel number", timeout, { c.set(s.numberEntryTimeoutMs, it) },
                 range = 1_000..5_000, step = 500, format = ::seconds,
                 modifier = Modifier.describe("Wait after typing a channel number"),
+            )
+        }
+        item { SettingSectionHeader("Long-press shortcuts") }
+        item {
+            SettingChoiceRow(
+                "Hold OK", HoldAction.entries, holdOk, { c.set(s.holdOk, it) }, label = ::holdLabel,
+                subtitle = "A short press still does its normal job", modifier = Modifier.describe("Hold OK"),
+            )
+        }
+        item {
+            SettingChoiceRow(
+                "Hold Left", HoldAction.entries, holdLeft, { c.set(s.holdLeft, it) }, label = ::holdLabel,
+                subtitle = "A short press still does its normal job", modifier = Modifier.describe("Hold Left"),
+            )
+        }
+        item {
+            SettingChoiceRow(
+                "Hold Right", HoldAction.entries, holdRight, { c.set(s.holdRight, it) }, label = ::holdLabel,
+                subtitle = "A short press still does its normal job", modifier = Modifier.describe("Hold Right"),
             )
         }
         item { SettingSectionHeader("Colour buttons on the remote") }

@@ -35,6 +35,10 @@ import com.freetia.tv.ui.theme.LocalBrand
 fun ChannelOverlay(
     channels: List<ChannelRef>,
     currentId: Long,
+    listName: String,
+    onCycleList: () -> Unit,
+    /** null while the full playlist is shown. */
+    onAllChannels: (() -> Unit)?,
     onPick: (ChannelRef) -> Unit,
     onOptions: () -> Unit,
     onClose: () -> Unit,
@@ -60,6 +64,13 @@ fun ChannelOverlay(
             .closeOnKey(Key.DirectionRight, onClose)
             .padding(horizontal = insets.horizontal, vertical = insets.vertical),
     ) {
+        FocusPill("List: $listName  ›", onCycleList, modifier = Modifier.fillMaxWidth())
+        // One press back to the full playlist from a favourites or group list.
+        if (onAllChannels != null) {
+            Spacer(Modifier.height(6.dp))
+            FocusPill("All channels", onAllChannels, modifier = Modifier.fillMaxWidth())
+        }
+        Spacer(Modifier.height(6.dp))
         FocusPill("Player options", onOptions, modifier = Modifier.fillMaxWidth())
         Spacer(Modifier.height(8.dp))
         LazyColumn(Modifier.weight(1f), state = listState, verticalArrangement = Arrangement.spacedBy(4.dp)) {

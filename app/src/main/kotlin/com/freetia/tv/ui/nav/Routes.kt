@@ -66,3 +66,13 @@ fun ColorAction.route(): Route? = when (this) {
     ColorAction.GROUPS -> Route.Groups
     ColorAction.NONE -> null
 }
+
+/** Long-press target; null for actions that are not a screen (favourite, list, channel actions) or NONE. */
+fun com.freetia.tv.data.settings.HoldAction.route(): Route? = when (this) {
+    com.freetia.tv.data.settings.HoldAction.EPG -> Route.Epg
+    com.freetia.tv.data.settings.HoldAction.FAVOURITES -> Route.Favourites
+    com.freetia.tv.data.settings.HoldAction.GROUPS -> Route.Groups
+    com.freetia.tv.data.settings.HoldAction.SEARCH -> Route.Search
+    com.freetia.tv.data.settings.HoldAction.RECENTS -> Route.Recents
+    else -> null
+}

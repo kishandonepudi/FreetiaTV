@@ -20,6 +20,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -46,6 +47,11 @@ import com.freetia.tv.FreetiaApp
 import com.freetia.tv.data.epg.CatchupRequest
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
+import com.freetia.tv.data.model.GroupEntity
+import com.freetia.tv.data.repository.ChannelScope
+import com.freetia.tv.data.repository.LibraryRepository
+import com.freetia.tv.data.settings.HoldAction
+import com.freetia.tv.ui.nav.LocalAppSession
 import com.freetia.tv.data.settings.AspectRatioMode
 import com.freetia.tv.data.settings.ColorAction
 import com.freetia.tv.data.settings.ColorButton
@@ -97,6 +103,9 @@ fun PlayerScreen(
     channel: ChannelEntity,
     channels: List<ChannelRef>,
     onChannelChange: (ChannelRef) -> Unit,
+    listScope: ChannelScope,
+    groups: List<GroupEntity>,
+    onScopeChange: (ChannelScope) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as FreetiaApp
     // The buffer preset is read once per player, so a change applies the next time the player opens.
@@ -109,7 +118,7 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black))
         return
     }
-    PlayerContent(channel, channels, onChannelChange, resolved)
+    PlayerContent(channel, channels, onChannelChange, listScope, groups, onScopeChange, resolved)
 }
 
 @OptIn(UnstableApi::class)
@@ -118,6 +127,9 @@ private fun PlayerContent(
     channel: ChannelEntity,
     channels: List<ChannelRef>,
     onChannelChange: (ChannelRef) -> Unit,
+    listScope: ChannelScope,
+    groups: List<GroupEntity>,
+    onScopeChange: (ChannelScope) -> Unit,
     buffer: BufferValues,
 ) {
     val context = LocalContext.current
@@ -136,6 +148,9 @@ private fun PlayerContent(
     val focus = remember { FocusRequester() }
     val watcher = remember { QualityWatcher() }
     val skip = rememberRefStepSkip(channel.playlistId)
+    val session = LocalAppSession.current
+    val library = remember { LibraryRepository(app.database, app.settings) }
+    val groupNames = remember(groups) { groups.associate { it.id to it.name } }
 
     var overlay by remember { mutableStateOf(Overlay.NONE) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -155,12 +170,18 @@ private fun PlayerContent(
     var backLong by remember { mutableStateOf(false) }
     // The arrow whose press started over the video; read only in key callbacks, so it never recomposes.
     var armedKey by remember { mutableIntStateOf(0) }
+    // The key whose long press already ran its shortcut; the rest of that press (repeats, release) is swallowed.
+    var holdSwallow by remember { mutableIntStateOf(0) }
     var playing by remember { mutableStateOf(player.isPlaying) }
     // Bumped by every tap on the controls, so they stay up while the user is using them.
     var controlsTick by remember { mutableIntStateOf(0) }
     val canRotate = remember { !com.freetia.tv.core.util.DeviceDetector.isTV(context) }
 
     val osdSeconds by s.osdTimeoutSeconds.flow.collectAsState(s.osdTimeoutSeconds.default)
+    val easyMode by s.easyMode.flow.collectAsState(s.easyMode.default)
+    val holdOk by s.holdOk.flow.collectAsState(s.holdOk.default)
+    val holdLeft by s.holdLeft.flow.collectAsState(s.holdLeft.default)
+    val holdRight by s.holdRight.flow.collectAsState(s.holdRight.default)
     val instant by s.channelChangeInstant.flow.collectAsState(s.channelChangeInstant.default)
     val osdDelayMs by s.channelChangeOsdDelayMs.flow.collectAsState(s.channelChangeOsdDelayMs.default)
     val numberTimeoutMs by s.numberEntryTimeoutMs.flow.collectAsState(s.numberEntryTimeoutMs.default)
@@ -241,7 +262,7 @@ private fun PlayerContent(
                         // Error codes are for developers only (BRAND_KIT §8); the stream URL may carry credentials,
                         // so it is never logged.
                         if (BuildConfig.DEBUG) Log.w(TAG, "Playback failed: ${e.errorCodeName}")
-                        error = UNAVAILABLE_MESSAGE
+                        error = ChannelScopeUi.unavailableMessage(canRotate)
                     }
                 }
             }
@@ -324,7 +345,7 @@ private fun PlayerContent(
             }
         }
     }
-    LaunchedEffect(bannerTick) { if (bannerTick > 0) { delay(osdSeconds * 1_000L); bannerTick = 0 } }
+    LaunchedEffect(bannerTick) { if (bannerTick > 0) { delay(ChannelScopeUi.osdMillis(osdSeconds, easyMode)); bannerTick = 0 } }
     LaunchedEffect(bannerTick > 0) {
         while (bannerTick > 0) {
             bufferedSeconds = ((player.bufferedPosition - player.currentPosition) / 1_000).coerceAtLeast(0).toInt()
@@ -364,6 +385,30 @@ private fun PlayerContent(
         channels.firstOrNull { it.id == PlayerHistory.previousId }?.let(onChannelChange)
     }
 
+    fun runHold(action: HoldAction) {
+        when (action) {
+            HoldAction.TOGGLE_FAVOURITE -> scope.launch {
+                val added = library.toggleFavourite(channel.id)
+                toast.show(if (added) "Added to Favourites" else "Removed from Favourites")
+                if (added) session.onFavouriteAdded()
+            }
+            // The row change goes through the host, which also retunes and shows "Watching: …".
+            HoldAction.NEXT_CHANNEL_LIST -> onScopeChange(ChannelScope.next(listScope, groups.map { it.id }))
+            HoldAction.CHANNEL_ACTIONS -> overlay = Overlay.MENU
+            else -> action.route()?.let { nav.openTopLevel(it) }
+        }
+    }
+
+    // A held key: the first repeat that reaches the threshold runs the shortcut once. Returns true when it ran.
+    fun holdFired(code: Int, event: androidx.compose.ui.input.key.KeyEvent, action: HoldAction): Boolean {
+        if (action == HoldAction.NONE || event.type != KeyEventType.KeyDown) return false
+        if (!ChannelScopeUi.isHold(event.nativeKeyEvent.repeatCount, easyMode) || holdSwallow == code) return false
+        holdSwallow = code
+        armedKey = 0
+        runHold(action)
+        return true
+    }
+
     // Consume KeyDown and KeyUp both, or the host's BackHandler would still pop on the KeyUp of a long press.
     fun handleBack(type: KeyEventType, repeatCount: Int): Boolean {
         if (!backPrevious) return false
@@ -399,6 +444,14 @@ private fun PlayerContent(
                     },
                 ) { change, amount -> change.consume(); dragged += amount }
             }
+            // A long press that already ran its shortcut owns the rest of that press, so a panel it opened never sees
+            // the repeats or the release (Left would close it, OK would click a row).
+            .onPreviewKeyEvent { event ->
+                val code = event.nativeKeyEvent.keyCode
+                if (holdSwallow != code || code == 0) return@onPreviewKeyEvent false
+                if (event.type == KeyEventType.KeyUp) holdSwallow = 0
+                true
+            }
             .onKeyEvent { event ->
                 val code = event.nativeKeyEvent.keyCode
                 // A remote or keyboard paired to a phone: a key hides the touch controls and still acts.
@@ -416,7 +469,10 @@ private fun PlayerContent(
                 // releases here unarmed, so it can't reopen the other one.
                 if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT || code == AndroidKeyEvent.KEYCODE_DPAD_RIGHT) {
                     when (event.type) {
-                        KeyEventType.KeyDown -> if (event.nativeKeyEvent.repeatCount == 0) armedKey = code
+                        KeyEventType.KeyDown -> {
+                            if (event.nativeKeyEvent.repeatCount == 0) armedKey = code
+                            holdFired(code, event, if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT) holdLeft else holdRight)
+                        }
                         KeyEventType.KeyUp -> if (armedKey == code) {
                             armedKey = 0
                             overlay = if (code == AndroidKeyEvent.KEYCODE_DPAD_LEFT) Overlay.CHANNELS else Overlay.MENU
@@ -432,6 +488,7 @@ private fun PlayerContent(
                     AndroidKeyEvent.KEYCODE_DPAD_CENTER, AndroidKeyEvent.KEYCODE_ENTER,
                     AndroidKeyEvent.KEYCODE_NUMPAD_ENTER -> {
                         if (event.nativeKeyEvent.repeatCount == 0) bannerTick = if (bannerTick > 0) 0 else 1
+                        holdFired(code, event, holdOk)
                         true
                     }
                     AndroidKeyEvent.KEYCODE_INFO -> { bannerTick++; true }
@@ -492,7 +549,8 @@ private fun PlayerContent(
             )
         }
 
-        error?.let {
+        // Hidden under a side panel, where it overlapped the panel text.
+        error?.takeIf { overlay != Overlay.MENU && overlay != Overlay.CHANNELS }?.let {
             Text(
                 it, fontSize = 18.sp, color = brand.textPrimary, textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -581,6 +639,9 @@ private fun PlayerContent(
             }
             Overlay.CHANNELS -> ChannelOverlay(
                 channels, channel.id,
+                listName = ChannelScopeUi.label(listScope, groupNames),
+                onCycleList = { onScopeChange(ChannelScope.next(listScope, groups.map { it.id })) },
+                onAllChannels = if (listScope == ChannelScope.Playlist) null else { { onScopeChange(ChannelScope.Playlist) } },
                 onPick = { picked ->
                     overlay = Overlay.NONE
                     if (picked.id != channel.id) onChannelChange(picked)
@@ -630,6 +691,17 @@ private fun PlayerContent(
                         overlay = Overlay.NONE
                         nav.push(Route.SleepTimer)
                     },
+                    lists = ListChoice(
+                        choices = ChannelScopeUi.choices(groups.map { it.id }),
+                        selected = listScope,
+                        label = { ChannelScopeUi.label(it, groupNames) },
+                        onSelect = onScopeChange,
+                    ),
+                    nowNext = nowNextLine(epg),
+                    onGuide = {
+                        overlay = Overlay.NONE
+                        nav.openTopLevel(Route.Epg)
+                    },
                     onClose = { overlay = Overlay.NONE },
                     modifier = Modifier.align(Alignment.CenterEnd),
                     extraRows = { PlayerLibraryRows(channel, onClose = { overlay = Overlay.NONE }) },
@@ -643,4 +715,11 @@ private fun PlayerContent(
 private fun colorKey(button: ColorButton, mapping: Map<ColorButton, ColorAction>, open: (Route) -> Unit): Boolean {
     mapping[button]?.route()?.let(open)
     return true
+}
+
+/** "Now: … · Next: …" for the menu header, or null when the guide has nothing for this channel. */
+internal fun nowNextLine(epg: List<com.freetia.tv.data.model.EpgProgrammeEntity>, now: Long = System.currentTimeMillis()): String? {
+    val current = epg.firstOrNull { it.start <= now }?.title
+    val upcoming = epg.firstOrNull { it.start > now }?.title
+    return listOfNotNull(current?.let { "Now: $it" }, upcoming?.let { "Next: $it" }).joinToString(" · ").ifEmpty { null }
 }

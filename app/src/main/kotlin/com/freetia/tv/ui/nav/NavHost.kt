@@ -30,7 +30,12 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalContext
 import com.freetia.tv.FreetiaApp
 import com.freetia.tv.core.safety.ChannelFilter
+import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
+import com.freetia.tv.data.model.GroupEntity
+import com.freetia.tv.data.repository.ChannelScope
+import com.freetia.tv.data.repository.LibraryRepository
+import com.freetia.tv.ui.player.ChannelScopeUi
 import com.freetia.tv.data.settings.ColorButton
 import com.freetia.tv.ui.AddPlaylistScreen
 import com.freetia.tv.ui.BrandSplash
@@ -271,6 +276,41 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
         if (inActive || pid == null) flowOf(emptyList()) else session.channelsFor(pid)
     }.collectAsState(initial = emptyList())
 
+    // Up/Down and the left drawer follow the chosen list. Favourites and groups reload only when it changes; until
+    // they have loaded, and whenever they are empty, the playlist list is used so the player is never without one.
+    val scope by session.channelScope.collectAsState()
+    val scoped by produceState<List<ChannelRef>?>(null, scope) {
+        value = null
+        if (scope != ChannelScope.Playlist) session.scopedChannelsFor(scope).collect { value = it }
+    }
+    val groups by remember { LibraryRepository(app.database, app.settings).observeGroups() }
+        .collectAsState(initial = emptyList<GroupEntity>())
+    val base = if (inActive) active.orEmpty() else siblings
+    val list = scoped?.takeIf { scope != ChannelScope.Playlist && it.isNotEmpty() } ?: base
+    // Set by a change made in the player, so the "Watching: …" toast and the retune happen once, not on every reload.
+    var announce by remember { mutableStateOf(false) }
+    LaunchedEffect(scope, scoped) {
+        val label = ChannelScopeUi.label(scope, groups.associate { it.id to it.name })
+        val rows = scoped
+        when {
+            scope == ChannelScope.Playlist -> if (announce) {
+                announce = false
+                session.toast.show(ChannelScopeUi.watching(label, base.size))
+            }
+            rows == null -> Unit
+            rows.isEmpty() -> {
+                announce = false
+                session.toast.show("Nothing in $label yet. Showing all channels.")
+                session.setChannelScope(ChannelScope.Playlist)
+            }
+            announce -> {
+                announce = false
+                session.toast.show(ChannelScopeUi.watching(label, rows.size))
+                if (channel != null && rows.none { it.id == channel.id }) nav.replace(Route.Player(rows.first().id))
+            }
+        }
+    }
+
     if (channel == null) {
         // Deleted by a refresh, or hidden by Child Safe Mode: go back rather than show a blank player.
         if (lookup == ChannelLookup.Missing) LaunchedEffect(Unit) { nav.pop() }
@@ -280,8 +320,11 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
     LockGate(channel, onCancel = { nav.pop() }) {
         PlayerScreen(
             channel = channel,
-            channels = if (inActive) active.orEmpty() else siblings,
+            channels = list,
             onChannelChange = { nav.replace(Route.Player(it.id)) },
+            listScope = scope,
+            groups = groups,
+            onScopeChange = { announce = true; session.setChannelScope(it) },
         )
         LaunchedEffect(channel.id) {
             session.lastWatchedChannelId = channel.id

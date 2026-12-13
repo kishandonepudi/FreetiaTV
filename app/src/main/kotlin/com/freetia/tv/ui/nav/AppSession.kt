@@ -139,6 +139,23 @@ class AppSession(
             app.settings.hideDeadStreams.flow,
         ) { list, childSafe, hideDead -> ChannelFilter.visible(list, childSafe, hideDead) }.distinctUntilChanged().flowOn(Dispatchers.Default)
 
+    /**
+     * Slim rows of a favourites or group [scope] with the same Child Safe and hide-dead rules as [channelsFor].
+     * [ChannelScope.Playlist] is the session list, so it yields nothing here.
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun scopedChannelsFor(scope: ChannelScope): Flow<List<ChannelRef>> {
+        val rows: Flow<List<ChannelRef>> = when (scope) {
+            ChannelScope.Playlist -> flowOf(emptyList())
+            ChannelScope.Favourites -> app.settings.activeProfileId.flow
+                .flatMapLatest { app.database.favouriteDao().observeFavouriteRefs(it) }
+            is ChannelScope.Group -> app.database.groupDao().observeGroupChannelRefs(scope.id)
+        }
+        return combine(rows, app.settings.childSafeMode.flow, app.settings.hideDeadStreams.flow) { list, childSafe, hideDead ->
+            ChannelFilter.visible(list, childSafe, hideDead)
+        }.distinctUntilChanged().flowOn(Dispatchers.Default)
+    }
+
     /** Full rows for the Home list, which needs logos and stream URLs; only used below its paging threshold. */
     fun fullChannelsFor(playlistId: Long): Flow<List<ChannelEntity>> =
         combine(

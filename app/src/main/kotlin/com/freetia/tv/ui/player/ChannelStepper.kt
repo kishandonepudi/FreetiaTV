@@ -21,7 +21,10 @@ fun nextChannel(
     skip: (ChannelRef) -> Boolean = { false },
 ): ChannelRef? {
     if (channels.isEmpty() || delta == 0) return null
-    val i = channels.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+    // A playing channel outside this list (a favourite just removed, another playlist) enters at the nearest end,
+    // so Up lands on the first channel and Down on the last.
+    val found = channels.indexOfFirst { it.id == currentId }
+    val i = if (found >= 0) found else if (delta > 0) -1 else channels.size
     val step = if (delta > 0) 1 else -1
     var pos = i + delta
     repeat(channels.size) {
