@@ -26,6 +26,20 @@ object ChannelScopeUi {
         return "${label(scope, groupNames)} ($n)"
     }
 
+    /**
+     * The list the player should follow after a channel is opened from Home's [categoryKey]: a language view gives
+     * that language, any other view drops a language left over from earlier, and favourites or groups stay. The
+     * merged all-playlists view has no single playlist, so a language there would zap across playlists.
+     */
+    fun scopeAfterOpening(current: ChannelScope, categoryKey: String, allPlaylistsView: Boolean): ChannelScope {
+        val picked = ChannelScope.decode(categoryKey) as? ChannelScope.Language
+        return when {
+            picked != null && !allPlaylistsView -> picked
+            current is ChannelScope.Language -> ChannelScope.Playlist
+            else -> current
+        }
+    }
+
     fun watching(label: String, count: Int): String = "Watching: $label ($count)"
 
     /** Repeat counts a held key must reach; easy mode asks for a longer hold so a slow press is never a hold. */

@@ -11,7 +11,6 @@ import com.freetia.tv.core.util.DeviceDetector
 import com.freetia.tv.data.database.ChannelRef
 import com.freetia.tv.data.model.ChannelEntity
 import com.freetia.tv.data.lang.LanguageOrder
-import com.freetia.tv.data.lang.LanguageRules
 import com.freetia.tv.data.model.PlaylistEntity
 import com.freetia.tv.data.settings.ChannelSort
 import com.freetia.tv.data.repository.ChannelScope
@@ -108,12 +107,8 @@ class AppSession(
      * Makes the player's Up/Down follow the list a channel was opened from: a language view gives that language,
      * any other Home view drops a language left over from earlier. Favourites and groups stay as the user set them.
      */
-    fun followHomeList(categoryKey: String) {
-        val code = categoryKey.takeIf { it.startsWith(LANG_KEY) }?.removePrefix(LANG_KEY)
-        when {
-            code != null -> _channelScope.value = ChannelScope.Language(code)
-            _channelScope.value is ChannelScope.Language -> _channelScope.value = ChannelScope.Playlist
-        }
+    fun followHomeList(categoryKey: String, allPlaylistsView: Boolean = false) {
+        _channelScope.value = com.freetia.tv.ui.player.ChannelScopeUi.scopeAfterOpening(_channelScope.value, categoryKey, allPlaylistsView)
     }
 
     private val _startupOffer = MutableStateFlow<StartupOffer?>(null)
@@ -176,15 +171,10 @@ class AppSession(
 
     /**
      * Slim rows of a favourites or group [scope] with the same Child Safe and hide-dead rules as [channelsFor].
-     * [ChannelScope.Playlist] is the session list, so it yields nothing here.
+     * [ChannelScope.Playlist] is the session list and a language is cut from the playing channel's own list, so both yield nothing here.
      */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun scopedChannelsFor(scope: ChannelScope): Flow<List<ChannelRef>> {
-        // A language is a slice of the playlist, which channelsFor already filters and sorts.
-        if (scope is ChannelScope.Language) {
-            val pid = activePlaylist.value?.id ?: return flowOf(emptyList())
-            return channelsFor(pid).map { list -> list.filter { scope.code in LanguageRules.split(it.autoLanguage) } }
-        }
         val rows: Flow<List<ChannelRef>> = when (scope) {
             ChannelScope.Playlist, is ChannelScope.Language -> flowOf(emptyList())
             ChannelScope.Favourites -> app.settings.activeProfileId.flow
@@ -227,8 +217,6 @@ class AppSession(
         }
     }
 }
-
-private const val LANG_KEY = "lang:"
 
 private fun <T> sortedByLanguage(
     list: List<T>, preferred: List<String>?, language: (T) -> String, number: (T) -> Int,

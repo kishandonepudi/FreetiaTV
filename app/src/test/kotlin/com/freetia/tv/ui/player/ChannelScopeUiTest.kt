@@ -72,4 +72,21 @@ class ChannelScopeUiTest {
         assertEquals("Telugu (42)", ChannelScopeUi.choiceLabel(ChannelScope.Language("tel"), emptyMap(), counts))
         assertEquals("All channels", ChannelScopeUi.choiceLabel(ChannelScope.Playlist, emptyMap(), counts))
     }
+
+    @Test fun followsLanguage_whenOpenedFromLanguageView() {
+        assertEquals(ChannelScope.Language("tel"), ChannelScopeUi.scopeAfterOpening(ChannelScope.Playlist, "lang:tel", false))
+    }
+
+    @Test fun dropsLanguage_whenOpenedFromOtherView() {
+        assertEquals(ChannelScope.Playlist, ChannelScopeUi.scopeAfterOpening(ChannelScope.Language("tel"), "All", false))
+    }
+
+    @Test fun keepsFavourites_whenOpenedFromCategory() {
+        assertEquals(ChannelScope.Favourites, ChannelScopeUi.scopeAfterOpening(ChannelScope.Favourites, "News", false))
+    }
+
+    @Test fun ignoresLanguage_whenOpenedFromAllPlaylistsView() {
+        assertEquals(ChannelScope.Playlist, ChannelScopeUi.scopeAfterOpening(ChannelScope.Language("tel"), "lang:hin", true))
+        assertEquals(ChannelScope.Favourites, ChannelScopeUi.scopeAfterOpening(ChannelScope.Favourites, "lang:hin", true))
+    }
 }

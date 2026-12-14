@@ -40,6 +40,7 @@ import com.freetia.tv.data.settings.ColorButton
 import com.freetia.tv.ui.AddPlaylistScreen
 import com.freetia.tv.ui.BrandSplash
 import com.freetia.tv.data.lang.LanguageCount
+import com.freetia.tv.data.lang.LanguageRules
 import com.freetia.tv.data.lang.LanguageStats
 import com.freetia.tv.ui.ChannelListScreen
 import com.freetia.tv.ui.PAGING_THRESHOLD
@@ -292,7 +293,7 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
     // Up/Down and the left drawer follow the chosen list. Favourites and groups reload only when it changes; until
     // they have loaded, and whenever they are empty, the playlist list is used so the player is never without one.
     val scope by session.channelScope.collectAsState()
-    val scoped by produceState<List<ChannelRef>?>(null, scope) {
+    val scopedFlow by produceState<List<ChannelRef>?>(null, scope) {
         value = null
         if (scope != ChannelScope.Playlist) session.scopedChannelsFor(scope).collect { value = it }
     }
@@ -323,6 +324,10 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
         }
     }
     val base = if (inActive) active.orEmpty() else siblings
+    // A language is cut from the playing channel's own playlist, so zapping can never jump to another playlist.
+    val scoped = (scope as? ChannelScope.Language)?.let { l ->
+        base.takeIf { it.isNotEmpty() }?.filter { l.code in LanguageRules.split(it.autoLanguage) }
+    } ?: scopedFlow
     val list = scoped?.takeIf { scope != ChannelScope.Playlist && it.isNotEmpty() } ?: base
     // Set by a change made in the player, so the "Watching: …" toast and the retune happen once, not on every reload.
     var announce by remember { mutableStateOf(false) }

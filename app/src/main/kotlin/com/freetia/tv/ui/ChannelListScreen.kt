@@ -345,6 +345,8 @@ private class CategoryIndex(
     val categoriesOf: Map<Long, List<String>>,
     /** Set when the list is sorted by language: section headers and jumps follow it. */
     val order: LanguageOrder?,
+    /** The list this was built from, so a stale index is never mistaken for the current one. */
+    val source: List<ChannelEntity>,
 )
 
 private fun buildIndex(channels: List<ChannelEntity>, preferred: List<String>?): CategoryIndex {
@@ -374,7 +376,7 @@ private fun buildIndex(channels: List<ChannelEntity>, preferred: List<String>?):
     languages.forEach { lists[LANG_PREFIX + it.key] = it.value }
     lists[ALL] = channels
     val order = preferred?.let { LanguageOrder.of(it, channels.asSequence().map { c -> c.autoLanguage }) }
-    return CategoryIndex(entries, lists, categoriesOf, order)
+    return CategoryIndex(entries, lists, categoriesOf, order, channels)
 }
 
 private fun Modifier.ambientBackground(brand: BrandColors, flat: Boolean): Modifier =
@@ -500,7 +502,7 @@ private fun ChannelBrowser(
     }
     val idx = index ?: return
     // An empty list (a refresh or the return from the player before rows arrive) says nothing about the category.
-    if (channels.isEmpty()) return
+    if (channels.isEmpty() || idx.source !== channels) return
     // A refresh or process-death restore can leave a category that no longer exists; the rail's focus restorer
     // would then point at nothing, so fall back to All.
     if (selected !in idx.byCategory) {

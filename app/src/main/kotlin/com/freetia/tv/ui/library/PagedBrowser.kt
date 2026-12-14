@@ -149,7 +149,7 @@ fun PagedBrowser(
     val list: @Composable (Modifier) -> Unit = { modifier ->
         PagedList(
             items = items, favouriteIds = favouriteIds, autoFocus = autoFocus,
-            onPlay = { session.followHomeList(selected); onPlay(it) }, onFocus = onRowFocus,
+            onPlay = { session.followHomeList(selected, allPlaylistsView = playlistId == null); onPlay(it) }, onFocus = onRowFocus,
             onContext = onContext, order = order,
             emptyText = "No channels here. Try another category, or change your region in Playlists.",
             modifier = modifier,
