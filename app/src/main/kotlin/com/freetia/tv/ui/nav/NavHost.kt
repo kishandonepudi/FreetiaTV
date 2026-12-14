@@ -39,6 +39,8 @@ import com.freetia.tv.ui.player.ChannelScopeUi
 import com.freetia.tv.data.settings.ColorButton
 import com.freetia.tv.ui.AddPlaylistScreen
 import com.freetia.tv.ui.BrandSplash
+import com.freetia.tv.data.lang.LanguageCount
+import com.freetia.tv.data.lang.LanguageStats
 import com.freetia.tv.ui.ChannelListScreen
 import com.freetia.tv.ui.PAGING_THRESHOLD
 import com.freetia.tv.ui.StartupOfferDialog
@@ -75,7 +77,9 @@ import com.freetia.tv.ui.system.SleepTimerScreen
 import com.freetia.tv.ui.system.SystemHost
 import com.freetia.tv.ui.system.sleepWarningKeys
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 
 /** One line per route. Feature agents change only their own line (and their own screen file). */
 @Composable
@@ -294,6 +298,30 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
     }
     val groups by remember { LibraryRepository(app.database, app.settings).observeGroups() }
         .collectAsState(initial = emptyList<GroupEntity>())
+    // Languages worth offering as a list: with one or none there is nothing to pick between.
+    val childSafe by app.settings.childSafeMode.flow.collectAsState(initial = false)
+    val hideDead by app.settings.hideDeadStreams.flow.collectAsState(initial = false)
+    val languages by produceState(emptyList<LanguageCount>(), channel?.playlistId, childSafe, hideDead) {
+        val pid = channel?.playlistId ?: return@produceState
+        app.database.channelDao().observeLanguageGroups(pid, childSafe, hideDead).collect { rows ->
+            val found = LanguageStats.fromGroups(rows.map { it.languages to it.n })
+            value = if (found.size >= 2) found.take(MAX_PLAYER_LANGUAGES) else emptyList()
+        }
+    }
+    val favouriteCount by remember { LibraryRepository(app.database, app.settings).favouriteIds().map { it.size } }
+        .collectAsState(initial = 0)
+    val groupCounts by produceState(emptyMap<Long, Int>(), groups) {
+        val library = LibraryRepository(app.database, app.settings)
+        combine(groups.map { g -> library.observeGroupCount(g.id).map { g.id to it } }) { it.toMap() }
+            .collect { value = it }
+    }
+    val listCounts = remember(favouriteCount, groupCounts, languages) {
+        buildMap<ChannelScope, Int> {
+            put(ChannelScope.Favourites, favouriteCount)
+            groupCounts.forEach { (id, n) -> put(ChannelScope.Group(id), n) }
+            languages.forEach { put(ChannelScope.Language(it.code), it.count) }
+        }
+    }
     val base = if (inActive) active.orEmpty() else siblings
     val list = scoped?.takeIf { scope != ChannelScope.Playlist && it.isNotEmpty() } ?: base
     // Set by a change made in the player, so the "Watching: …" toast and the retune happen once, not on every reload.
@@ -333,6 +361,8 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
             onChannelChange = { nav.replace(Route.Player(it.id)) },
             listScope = scope,
             groups = groups,
+            languages = languages.map { it.code },
+            listCounts = listCounts,
             onScopeChange = { announce = true; session.setChannelScope(it) },
         )
         LaunchedEffect(channel.id) {
@@ -345,6 +375,7 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
 }
 
 private const val SPLASH_TIMEOUT_MS = 10_000L
+private const val MAX_PLAYER_LANGUAGES = 12
 
 /** Hides the system bars (swipe to peek) on full-bleed routes and restores them on leaving. */
 @Composable

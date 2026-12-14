@@ -21,7 +21,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -81,7 +80,9 @@ fun PagedBrowser(
     val scope = rememberCoroutineScope()
     val childSafe by app.settings.childSafeMode.flow.collectAsState(initial = false)
     val hideDead by app.settings.hideDeadStreams.flow.collectAsState(initial = false)
-    var selected by rememberSaveable(playlistId) { mutableStateOf(ALL) }
+    val session = com.freetia.tv.ui.nav.LocalAppSession.current
+    val selected = session.homeCategory(playlistId) ?: ALL
+    val setSelected: (String) -> Unit = { session.setHomeCategory(playlistId, it) }
     // One grouped query over a few hundred distinct language sets, not a scan per language.
     val languages by produceState(emptyList<LanguageCount>(), playlistId, childSafe, hideDead) {
         value = LanguageStats.fromGroups(
@@ -147,7 +148,8 @@ fun PagedBrowser(
 
     val list: @Composable (Modifier) -> Unit = { modifier ->
         PagedList(
-            items = items, favouriteIds = favouriteIds, autoFocus = autoFocus, onPlay = onPlay, onFocus = onRowFocus,
+            items = items, favouriteIds = favouriteIds, autoFocus = autoFocus,
+            onPlay = { session.followHomeList(selected); onPlay(it) }, onFocus = onRowFocus,
             onContext = onContext, order = order,
             emptyText = "No channels here. Try another category, or change your region in Playlists.",
             modifier = modifier,
@@ -156,7 +158,7 @@ fun PagedBrowser(
 
     if (wide) {
         Row(Modifier.fillMaxSize()) {
-            CategoryRail(categories, selected, { selected = it }, actions, onRailFocus, modifier = Modifier.width(176.dp))
+            CategoryRail(categories, selected, setSelected, actions, onRailFocus, modifier = Modifier.width(176.dp))
             Spacer(Modifier.width(16.dp))
             list(Modifier.weight(1f))
             Spacer(Modifier.width(20.dp))
@@ -165,7 +167,7 @@ fun PagedBrowser(
         }
     } else {
         Column(Modifier.fillMaxSize()) {
-            CategoryChips(categories, selected, { selected = it }, actions)
+            CategoryChips(categories, selected, setSelected, actions)
             Spacer(Modifier.height(8.dp))
             list(Modifier.weight(1f))
         }

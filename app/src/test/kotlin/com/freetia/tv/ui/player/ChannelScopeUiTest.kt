@@ -51,4 +51,25 @@ class ChannelScopeUiTest {
         assertEquals("Now: News · Next: Film", nowNextLine(listOf(p(0, "News"), p(100, "Film")), now = 50))
         assertEquals(null, nowNextLine(emptyList(), now = 50))
     }
+
+    @Test fun choicesEndWithLanguages_whenPlaylistHasLanguages() {
+        assertEquals(
+            listOf(ChannelScope.Playlist, ChannelScope.Favourites, ChannelScope.Group(4), ChannelScope.Language("tel")),
+            ChannelScopeUi.choices(listOf(4), listOf("tel")),
+        )
+    }
+
+    @Test fun labelUsesLanguageName_whenScopeIsLanguage() {
+        assertEquals("Telugu", ChannelScopeUi.label(ChannelScope.Language("tel"), emptyMap()))
+    }
+
+    @Test fun choicesSkipFavourites_whenNoneAreSaved() {
+        assertEquals(listOf(ChannelScope.Playlist), ChannelScopeUi.choices(emptyList(), emptyList(), favourites = false))
+    }
+
+    @Test fun choiceLabelShowsCount_whenListHasOne() {
+        val counts = mapOf<ChannelScope, Int>(ChannelScope.Language("tel") to 42)
+        assertEquals("Telugu (42)", ChannelScopeUi.choiceLabel(ChannelScope.Language("tel"), emptyMap(), counts))
+        assertEquals("All channels", ChannelScopeUi.choiceLabel(ChannelScope.Playlist, emptyMap(), counts))
+    }
 }
