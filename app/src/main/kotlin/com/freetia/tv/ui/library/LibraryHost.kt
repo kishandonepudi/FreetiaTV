@@ -14,6 +14,7 @@ import com.freetia.tv.data.repository.RegionRules
 import com.freetia.tv.data.repository.StartupRules
 import com.freetia.tv.data.sync.SyncEvent
 import com.freetia.tv.data.sync.SyncEvents
+import com.freetia.tv.data.sync.SyncFailureText
 import com.freetia.tv.ui.nav.AppSession
 import com.freetia.tv.ui.nav.Navigator
 import com.freetia.tv.ui.nav.Route
@@ -91,7 +92,9 @@ fun LibraryHost(nav: Navigator, session: AppSession, started: MutableState<Boole
         SyncEvents.flow.collect { event ->
             when (event) {
                 is SyncEvent.Updated -> toast.show("${event.playlistName}: +${event.added} / −${event.removed} channels")
-                is SyncEvent.Failed -> toast.show("${event.playlistName} couldn't update. Showing saved channels.", isError = true)
+                is SyncEvent.Failed -> toast.show(
+                    SyncFailureText.toast(event.playlistName, event.reason, event.neverLoaded), isError = true,
+                )
             }
         }
     }

@@ -11,7 +11,12 @@ import kotlinx.coroutines.flow.update
 
 sealed interface SyncEvent {
     data class Updated(val playlistId: Long, val playlistName: String, val added: Int, val removed: Int) : SyncEvent
-    data class Failed(val playlistId: Long, val playlistName: String) : SyncEvent
+    data class Failed(
+        val playlistId: Long,
+        val playlistName: String,
+        val reason: String = "",
+        val neverLoaded: Boolean = false,
+    ) : SyncEvent
 }
 
 /** Worker and syncer results for the UI to show as BrandToasts; workers have no UI of their own. */

@@ -61,7 +61,7 @@ class PlaylistSyncer(
         val url = urls.get(playlist.sourceUrl)
         if (url == null) {
             playlistDao.markUpdateFailure(playlist.id, "Playlist link missing. Edit the playlist and add it again.")
-            SyncEvents.emit(SyncEvent.Failed(playlist.id, playlist.name))
+            SyncEvents.emit(SyncEvent.Failed(playlist.id, playlist.name, "the link is missing", playlist.lastUpdateTime == 0L))
             return SyncResult.Failed("Playlist link missing")
         }
         return try {
@@ -91,7 +91,9 @@ class PlaylistSyncer(
             // Some exceptions (e.g. a malformed URL) quote the URL, which may carry a token.
             val message = (e.message ?: e.javaClass.simpleName).replace(url, "playlist link")
             playlistDao.markUpdateFailure(playlist.id, message)
-            SyncEvents.emit(SyncEvent.Failed(playlist.id, playlist.name))
+            SyncEvents.emit(
+                SyncEvent.Failed(playlist.id, playlist.name, SyncFailureText.reason(e), neverLoaded = playlist.lastUpdateTime == 0L),
+            )
             SyncResult.Failed(message)
         }
     }
