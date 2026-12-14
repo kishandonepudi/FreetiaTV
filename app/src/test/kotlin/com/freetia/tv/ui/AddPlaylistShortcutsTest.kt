@@ -51,4 +51,19 @@ class AddPlaylistShortcutsTest {
         assertEquals("example.com/…", recentLinkLabel("http://example.com/user/secretpass"))
         assertEquals("example.com/…", recentLinkLabel("https://example.com/" + "a".repeat(40) + ".m3u"))
     }
+
+    @Test
+    fun dropsSpaces_whenKeyboardAddsThemAfterDots() {
+        assertEquals("https://a.example.io/x.m3u", cleanTypedUrl("https://a. example. io/x. m3u"))
+    }
+
+    @Test
+    fun dropsPrefilledScheme_whenFullLinkPasted() {
+        assertEquals("http://example.com/x.m3u", cleanTypedUrl("https://http://example.com/x.m3u"))
+    }
+
+    @Test
+    fun keepsLink_whenAlreadyClean() {
+        assertEquals("https://example.com/x.m3u", cleanTypedUrl("https://example.com/x.m3u"))
+    }
 }

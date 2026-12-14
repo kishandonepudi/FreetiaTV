@@ -87,6 +87,16 @@ internal fun recentLinkLabel(url: String): String {
     return if (segments.size == 1) "$host/$last" else "$host/…/$last"
 }
 
+/**
+ * Cleans what the user typed into the link field. The field starts with "https://", so a pasted
+ * full link would otherwise read "https://https://…"; some keyboards also add a space after each dot.
+ */
+internal fun cleanTypedUrl(raw: String): String {
+    val noSpaces = raw.filterNot(Char::isWhitespace)
+    val doubled = Regex("^https?://(?=https?://)", RegexOption.IGNORE_CASE)
+    return noSpaces.replace(doubled, "").take(MAX_PLAYLIST_URL_LENGTH)
+}
+
 /** What a shortcut key does to the link typed so far. */
 internal fun applyShortcut(url: String, key: String): String = when (key) {
     SHORTCUT_HTTPS -> if (url.startsWith("http://") || url.startsWith("https://")) url else "https://$url"
@@ -113,7 +123,7 @@ internal fun defaultPlaylistName(url: String): String =
 @Composable
 fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) -> Unit, onCancel: () -> Unit) {
     val brand = LocalBrand.current
-    var url by rememberSaveable { mutableStateOf("") }
+    var url by rememberSaveable { mutableStateOf(SHORTCUT_HTTPS) }
     var name by rememberSaveable { mutableStateOf("") }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     // On by default: providers rotate channels often, and the 10-minute sync floor keeps repeat opens cheap.
@@ -189,8 +199,9 @@ fun AddPlaylistScreen(onAdd: (name: String, url: String, autoUpdate: Boolean) ->
                     value = url,
                     onValueChange = {
                         // The IME re-sends the current text when it reconnects; only a real edit clears the error.
-                        if (it != url) {
-                            url = it
+                        val typed = cleanTypedUrl(it)
+                        if (typed != url) {
+                            url = typed
                             error = null
                         }
                     },

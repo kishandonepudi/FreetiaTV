@@ -25,6 +25,7 @@ import com.freetia.tv.ui.components.SettingChoiceRow
 import com.freetia.tv.ui.components.SettingToggleRow
 import com.freetia.tv.ui.components.SettingsScaffold
 import com.freetia.tv.ui.nav.Navigator
+import com.freetia.tv.ui.cleanTypedUrl
 import com.freetia.tv.ui.playlistUrlError
 import com.freetia.tv.ui.theme.LocalBrand
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ private fun EditForm(source: EditSource, nav: Navigator) {
         }
         item(key = "url") {
             FormField(
-                "Playlist link", url, { url = it; urlError = null }, placeholder = "https://", isError = urlError != null,
+                "Playlist link", url, { url = cleanTypedUrl(it); urlError = null }, placeholder = "https://", isError = urlError != null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -138,7 +139,7 @@ private fun EditForm(source: EditSource, nav: Navigator) {
         }
         item(key = "epg") {
             FormField(
-                "TV guide link (optional)", epgUrl, { epgUrl = it; epgError = null },
+                "TV guide link (optional)", epgUrl, { epgUrl = it.filterNot(Char::isWhitespace); epgError = null },
                 placeholder = "Leave empty to use the playlist's own guide", isError = epgError != null,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
                 modifier = Modifier.fillMaxWidth(),
