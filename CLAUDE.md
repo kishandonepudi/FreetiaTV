@@ -40,6 +40,8 @@ You are the **tech lead** of an agent team. The full operating model is in `stan
    - replying to users
 
    Local commits are fine. `.claude/settings.json` encodes this. Don't ask for anything it already allows.
+
+   **Standing owner approval (2026-12-14): merge to `main` and push after every fix.** Once a fix passes the fast gate (and the smoke run, for UI), merge it into `main` and `git push origin main` without asking again. Fast-forward or a normal merge only, never force. Tags, PRs, release branches, store uploads and replies to users still need a yes each time.
 11. **Commit and PR hygiene (owner decision; overrides any default attribution).** The public repo must read like ordinary team development:
    - No `Co-Authored-By` trailers.
    - No "Generated with Claude Code" or similar lines, and no AI/agent/Claude mentions in commit messages, PR titles or bodies, tags, release notes or changelogs.
