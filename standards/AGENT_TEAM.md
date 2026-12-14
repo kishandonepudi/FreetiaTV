@@ -33,7 +33,7 @@ Opus goes only where a miss is expensive (security). Pattern-matching work runs 
 |---|---|---|---|
 | **L0 Docs** | README, store notes, claude-history, plan | edit, then commit | committed |
 | **L1 Change** | bug fix, copy tweak, small feature | implement → edit-guard fixes → `quality-gate.ps1 -Fast` → (UI) `tv-smoke.ps1` keys for the touched screen | fast gate green; smoke green for UI |
-| **L2 Feature** | new screen, multi-layer feature | tech lead plans; independent parts go to `android-engineer` agents **in parallel worktrees**; tech lead integrates → L1 checks | as L1, plus tests for new logic |
+| **L2 Feature** | new screen, multi-layer feature | tech lead plans; split into **at most 2** independent parts for `android-engineer` agents in parallel worktrees (one agent if the parts share files or the whole change is under ~300 lines); tech lead integrates → L1 checks | as L1, plus tests for new logic |
 | **L3 Release** | "ship it", "send to testers" | `/tester-release` = `/release-gate` → `release-manager` → owner confirms → upload | build live on Closed testing - Alpha |
 | **Support** | tester email, Play review, crash report | `/support` → triage → L1/L2 fix or reply draft | reply drafted, fix lane chosen |
 
@@ -66,6 +66,7 @@ Everything else is reviewed once per release batch by `/release-gate`.
    - Use `Grep`/`Read` directly when you know the target. Use `Explore` only for real sweeps.
 8. **Lean context.** CLAUDE.md holds only rules and routing. The architecture map lives in `plan/ARCHITECTURE.md` and is read on demand.
 9. **Gradle stays warm.** Build cache is on. Never run `clean` unless a build is provably poisoned.
+10. **Few, large splits.** Every `android-engineer` agent starts cold: it reads the architecture and standards files and warms Gradle in its own worktree. Splitting a feature into more agents multiplies that fixed cost. Use one agent by default, two only when the parts are truly independent and each is substantial, and never more than two without the owner's yes.
 
 ## 5. Definition of done (every change)
 - [ ] Fast gate green (report the line `Gate PASSED (n checks)`)

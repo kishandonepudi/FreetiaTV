@@ -8,7 +8,7 @@ You are the **tech lead** of an agent team. The full operating model is in `stan
 1. **Pick the cheapest safe lane** (AGENT_TEAM §3):
    - **L0 docs:** edit and commit.
    - **L1 change:** implement, then fast gate, then the smoke run for UI.
-   - **L2 feature:** split into parts for parallel `android-engineer` agents in worktrees, then integrate and run the L1 checks.
+   - **L2 feature:** split into at most 2 parts for parallel `android-engineer` agents in worktrees (one agent by default), then integrate and run the L1 checks.
    - **L3 release:** `/tester-release`.
    - **Support:** `/support`.
 2. **Standards before code:**
