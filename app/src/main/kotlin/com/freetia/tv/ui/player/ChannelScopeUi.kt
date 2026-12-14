@@ -1,5 +1,6 @@
 package com.freetia.tv.ui.player
 
+import com.freetia.tv.data.lang.LanguageRules
 import com.freetia.tv.data.repository.ChannelScope
 
 /** Pure rules for the player's list choice and long-press shortcuts, kept apart so they can be unit tested. */
@@ -7,14 +8,22 @@ object ChannelScopeUi {
     const val ALL_CHANNELS = "All channels"
 
     /** All channels, Favourites, then each group, in the order the right-side menu and the hold-Left cycle use. */
-    fun choices(groupIds: List<Long>): List<ChannelScope> =
-        listOf(ChannelScope.Playlist, ChannelScope.Favourites) + groupIds.map(ChannelScope::Group)
+    fun choices(groupIds: List<Long>, languages: List<String> = emptyList(), favourites: Boolean = true): List<ChannelScope> =
+        listOfNotNull(ChannelScope.Playlist, ChannelScope.Favourites.takeIf { favourites }) + groupIds.map(ChannelScope::Group) +
+            languages.map(ChannelScope::Language)
 
     /** A group that was deleted meanwhile reads as "Group" rather than crashing or showing nothing. */
     fun label(scope: ChannelScope, groupNames: Map<Long, String>): String = when (scope) {
         ChannelScope.Playlist -> ALL_CHANNELS
         ChannelScope.Favourites -> "Favourites"
         is ChannelScope.Group -> groupNames[scope.id] ?: "Group"
+        is ChannelScope.Language -> LanguageRules.nameOf(scope.code)
+    }
+
+    /** Menu row text: the list name with its size, so an empty-looking list is never a surprise. */
+    fun choiceLabel(scope: ChannelScope, groupNames: Map<Long, String>, counts: Map<ChannelScope, Int>): String {
+        val n = counts[scope] ?: return label(scope, groupNames)
+        return "${label(scope, groupNames)} ($n)"
     }
 
     fun watching(label: String, count: Int): String = "Watching: $label ($count)"

@@ -186,7 +186,7 @@ fun ChannelListScreen(
     val noChannels = playlistsLoaded && (playlist == null || totalCount == 0) && !allView
     // Hoisted above the loading/empty branches: a playlist refresh can briefly emit an empty list, which disposes
     // ChannelBrowser; state owned there would reset and throw focus back to the last-watched row.
-    var selected by rememberSaveable { mutableStateOf(ALL) }
+    val selected = session.homeCategory(playlist?.id) ?: ALL
     val memory = remember { BrowseMemory() }
     val actions = remember(nav) {
         listOf(
@@ -278,7 +278,8 @@ fun ChannelListScreen(
                         languageSort = languageSort,
                     )
                     else -> ChannelBrowser(
-                        shown, wide, selected, onSelect = { selected = it }, memory, focusChannelId, onPlay,
+                        shown, wide, selected, onSelect = { session.setHomeCategory(playlist?.id, it) }, memory, focusChannelId,
+                        onPlay = { session.followHomeList(selected); onPlay(it) },
                         browseActions, favouriteIds,
                         onFocusChannel = { focusedChannel = it },
                         onContext = { contextChannel = it },
@@ -312,10 +313,10 @@ fun ChannelListScreen(
             playlists = allPlaylists.orEmpty(),
             activeId = if (allView) null else playlist?.id,
             showAll = allView,
-            onPickAll = { viewAll = true; selected = ALL; showSwitcher = false },
+            onPickAll = { viewAll = true; session.setHomeCategory(null, ALL); showSwitcher = false },
             onPick = {
                 viewAll = false
-                selected = ALL
+                session.setHomeCategory(it.id, ALL)
                 memory.focusedId = null
                 memory.category = null
                 memory.listState = null
@@ -498,6 +499,8 @@ private fun ChannelBrowser(
         index = withContext(Dispatchers.Default) { buildIndex(channels, languageSort) }
     }
     val idx = index ?: return
+    // An empty list (a refresh or the return from the player before rows arrive) says nothing about the category.
+    if (channels.isEmpty()) return
     // A refresh or process-death restore can leave a category that no longer exists; the rail's focus restorer
     // would then point at nothing, so fall back to All.
     if (selected !in idx.byCategory) {

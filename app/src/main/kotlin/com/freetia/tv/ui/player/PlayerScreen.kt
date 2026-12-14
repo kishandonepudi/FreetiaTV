@@ -105,6 +105,8 @@ fun PlayerScreen(
     onChannelChange: (ChannelRef) -> Unit,
     listScope: ChannelScope,
     groups: List<GroupEntity>,
+    languages: List<String>,
+    listCounts: Map<ChannelScope, Int>,
     onScopeChange: (ChannelScope) -> Unit,
 ) {
     val app = LocalContext.current.applicationContext as FreetiaApp
@@ -118,7 +120,7 @@ fun PlayerScreen(
         Box(Modifier.fillMaxSize().background(Color.Black))
         return
     }
-    PlayerContent(channel, channels, onChannelChange, listScope, groups, onScopeChange, resolved)
+    PlayerContent(channel, channels, onChannelChange, listScope, groups, languages, listCounts, onScopeChange, resolved)
 }
 
 @OptIn(UnstableApi::class)
@@ -129,6 +131,8 @@ private fun PlayerContent(
     onChannelChange: (ChannelRef) -> Unit,
     listScope: ChannelScope,
     groups: List<GroupEntity>,
+    languages: List<String>,
+    listCounts: Map<ChannelScope, Int>,
     onScopeChange: (ChannelScope) -> Unit,
     buffer: BufferValues,
 ) {
@@ -151,6 +155,9 @@ private fun PlayerContent(
     val session = LocalAppSession.current
     val library = remember { LibraryRepository(app.database, app.settings) }
     val groupNames = remember(groups) { groups.associate { it.id to it.name } }
+    // An empty list would only bounce back to All channels, so it is not offered.
+    val shownGroupIds = groups.map { it.id }.filter { (listCounts[ChannelScope.Group(it)] ?: 0) > 0 }
+    val hasFavourites = (listCounts[ChannelScope.Favourites] ?: 0) > 0
 
     var overlay by remember { mutableStateOf(Overlay.NONE) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -393,7 +400,7 @@ private fun PlayerContent(
                 if (added) session.onFavouriteAdded()
             }
             // The row change goes through the host, which also retunes and shows "Watching: …".
-            HoldAction.NEXT_CHANNEL_LIST -> onScopeChange(ChannelScope.next(listScope, groups.map { it.id }))
+            HoldAction.NEXT_CHANNEL_LIST -> onScopeChange(ChannelScope.next(listScope, shownGroupIds, languages, hasFavourites))
             HoldAction.CHANNEL_ACTIONS -> overlay = Overlay.MENU
             else -> action.route()?.let { nav.openTopLevel(it) }
         }
@@ -640,7 +647,7 @@ private fun PlayerContent(
             Overlay.CHANNELS -> ChannelOverlay(
                 channels, channel.id,
                 listName = ChannelScopeUi.label(listScope, groupNames),
-                onCycleList = { onScopeChange(ChannelScope.next(listScope, groups.map { it.id })) },
+                onCycleList = { onScopeChange(ChannelScope.next(listScope, shownGroupIds, languages, hasFavourites)) },
                 onAllChannels = if (listScope == ChannelScope.Playlist) null else { { onScopeChange(ChannelScope.Playlist) } },
                 onPick = { picked ->
                     overlay = Overlay.NONE
@@ -692,9 +699,9 @@ private fun PlayerContent(
                         nav.push(Route.SleepTimer)
                     },
                     lists = ListChoice(
-                        choices = ChannelScopeUi.choices(groups.map { it.id }),
+                        choices = ChannelScopeUi.choices(shownGroupIds, languages, hasFavourites),
                         selected = listScope,
-                        label = { ChannelScopeUi.label(it, groupNames) },
+                        label = { ChannelScopeUi.choiceLabel(it, groupNames, listCounts) },
                         onSelect = onScopeChange,
                     ),
                     nowNext = nowNextLine(epg),

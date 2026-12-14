@@ -33,4 +33,34 @@ class ChannelScopeTest {
         assertEquals(ChannelScope.Playlist, ChannelScope.next(ChannelScope.Favourites, emptyList()))
         assertEquals(ChannelScope.Playlist, ChannelScope.next(ChannelScope.Group(5), emptyList()))
     }
+
+    @Test
+    fun languageScopeRoundTrips_whenEncoded() {
+        assertEquals(ChannelScope.Language("tel"), ChannelScope.decode(ChannelScope.Language("tel").encode()))
+        assertEquals("lang:tel", ChannelScope.Language("tel").encode())
+    }
+
+    @Test
+    fun decodeFallsBackToPlaylist_whenLanguageCodeIsBlank() {
+        assertEquals(ChannelScope.Playlist, ChannelScope.decode("lang:"))
+    }
+
+    @Test
+    fun nextVisitsLanguagesAfterGroups_whenLanguagesExist() {
+        val groups = listOf(7L)
+        val langs = listOf("tel", "hi")
+        assertEquals(ChannelScope.Language("tel"), ChannelScope.next(ChannelScope.Group(7), groups, langs))
+        assertEquals(ChannelScope.Language("hi"), ChannelScope.next(ChannelScope.Language("tel"), groups, langs))
+        assertEquals(ChannelScope.Playlist, ChannelScope.next(ChannelScope.Language("hi"), groups, langs))
+    }
+
+    @Test
+    fun nextReturnsToPlaylist_whenCurrentLanguageIsGone() {
+        assertEquals(ChannelScope.Playlist, ChannelScope.next(ChannelScope.Language("tel"), emptyList(), emptyList()))
+    }
+
+    @Test
+    fun nextSkipsFavourites_whenNoneAreSaved() {
+        assertEquals(ChannelScope.Group(7), ChannelScope.next(ChannelScope.Playlist, listOf(7L), emptyList(), favourites = false))
+    }
 }

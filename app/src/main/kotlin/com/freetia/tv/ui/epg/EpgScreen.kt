@@ -154,11 +154,17 @@ private fun EpgGuide(nav: Navigator, onSearch: () -> Unit) {
     val scopeName = scopeLabel(channelScope, groups)
     var guideTick by remember { mutableStateOf(0) }
 
-    val filtered = remember(all, region, childSafe, hideDead, scopeIds, scopeReady) {
+    val filtered = remember(all, region, childSafe, hideDead, scopeIds, scopeReady, channelScope) {
         val rf = RegionFilter.decode(region)
         val visible = ChannelFilter.visible(all.orEmpty(), childSafe, hideDead).filter { rf.matches(it.tvgCountry, it.tvgLanguage) }
         val ids = scopeIds?.ids
-        if (!scopeReady) emptyList() else if (ids == null) visible else visible.filter { it.id in ids }
+        val lang = (channelScope as? ChannelScope.Language)?.code
+        when {
+            !scopeReady -> emptyList()
+            lang != null -> visible.filter { lang in com.freetia.tv.data.lang.LanguageRules.split(it.autoLanguage) }
+            ids == null -> visible
+            else -> visible.filter { it.id in ids }
+        }
     }
     val guide by produceState<Map<Long, String>?>(null, filtered, playlist?.epgLastUpdateTime, guideTick) {
         value = repo.guideIds(filtered.map { it.id })
@@ -534,12 +540,15 @@ private fun scopeIdsFlow(scope: ChannelScope, library: LibraryRepository, app: F
     ChannelScope.Playlist -> flowOf(ScopeIds(scope, null))
     ChannelScope.Favourites -> library.favouriteIds().map { ScopeIds(scope, it) }
     is ChannelScope.Group -> app.database.groupDao().observeGroupChannelIds(scope.id).map { ScopeIds(scope, it.toSet()) }
+    // Filtered by language where the rows are, so no id set is built.
+    is ChannelScope.Language -> flowOf(ScopeIds(scope, null))
 }
 
 private fun scopeLabel(scope: ChannelScope, groups: List<com.freetia.tv.data.model.GroupEntity>): String = when (scope) {
     ChannelScope.Playlist -> "All channels"
     ChannelScope.Favourites -> "Favourites"
     is ChannelScope.Group -> groups.firstOrNull { it.id == scope.id }?.name ?: "Group"
+    is ChannelScope.Language -> com.freetia.tv.data.lang.LanguageRules.nameOf(scope.code)
 }
 
 @Composable

@@ -51,7 +51,7 @@ object LibraryStartup {
         val childSafe = app.settings.childSafeMode.get()
         val hideDead = app.settings.hideDeadStreams.get()
         val all = when (scope) {
-            ChannelScope.Playlist -> return emptyList()
+            ChannelScope.Playlist, is ChannelScope.Language -> return emptyList()
             ChannelScope.Favourites ->
                 app.database.favouriteDao().observeFavouriteChannels(app.settings.activeProfileId.get(), childSafe).first()
             is ChannelScope.Group -> app.database.groupDao().getGroupChannels(scope.id)
