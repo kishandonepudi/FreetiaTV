@@ -502,11 +502,11 @@ private fun ChannelBrowser(
     }
     val idx = index ?: return
     // An empty list (a refresh or the return from the player before rows arrive) says nothing about the category.
-    if (channels.isEmpty() || idx.source !== channels) return
+    if (channels.isEmpty()) return
     // A refresh or process-death restore can leave a category that no longer exists; the rail's focus restorer
-    // would then point at nothing, so fall back to All.
+    // would then point at nothing, so fall back to All. Only a current index can tell: a stale one may predate it.
     if (selected !in idx.byCategory) {
-        LaunchedEffect(selected) { onSelect(ALL) }
+        if (idx.source === channels) LaunchedEffect(selected) { onSelect(ALL) }
         return
     }
     val visible = idx.byCategory[selected].orEmpty()

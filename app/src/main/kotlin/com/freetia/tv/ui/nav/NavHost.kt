@@ -325,9 +325,12 @@ private fun PlayerRoute(route: Route.Player, nav: Navigator, session: AppSession
     }
     val base = if (inActive) active.orEmpty() else siblings
     // A language is cut from the playing channel's own playlist, so zapping can never jump to another playlist.
-    val scoped = (scope as? ChannelScope.Language)?.let { l ->
-        base.takeIf { it.isNotEmpty() }?.filter { l.code in LanguageRules.split(it.autoLanguage) }
-    } ?: scopedFlow
+    // Null while the playlist is still loading, so an unloaded list is never mistaken for an empty language.
+    val scoped = remember(scope, base, scopedFlow) {
+        val l = scope as? ChannelScope.Language
+        if (l == null) scopedFlow
+        else base.takeIf { it.isNotEmpty() }?.filter { l.code in LanguageRules.split(it.autoLanguage) }
+    }
     val list = scoped?.takeIf { scope != ChannelScope.Playlist && it.isNotEmpty() } ?: base
     // Set by a change made in the player, so the "Watching: …" toast and the retune happen once, not on every reload.
     var announce by remember { mutableStateOf(false) }
